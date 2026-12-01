@@ -255,6 +255,28 @@ export default function ProjectWorkspace({
   const [runnerSide, setRunnerSide] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [seenFeedbackAt, setSeenFeedbackAt] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem(`comit-feedback-seen:${projectId}`) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const hasUnreadFeedback = Boolean(liveFeedback) && (liveFeedbackAt ?? "read") !== seenFeedbackAt;
+  function toggleFeedback() {
+    const next = !feedbackOpen;
+    setFeedbackOpen(next);
+    if (next && liveFeedback) {
+      const stamp = liveFeedbackAt ?? "read";
+      setSeenFeedbackAt(stamp);
+      try {
+        window.localStorage.setItem(`comit-feedback-seen:${projectId}`, stamp);
+      } catch {
+        // 저장소가 막힌 브라우저에서는 상태만 갱신한다
+      }
+    }
+  }
   const reviewCount = submissions.filter((s) => inTab(s, "REVIEW", myNickname)).length;
   const anyUnseen = submissions.some((s) => unseen.has(s.id));
   const [modalOpen, setModalOpen] = useState(false);
@@ -614,14 +636,17 @@ export default function ProjectWorkspace({
             {liveFeedback && (
               <button
                 type="button"
-                onClick={() => setFeedbackOpen((v) => !v)}
-                className={`rounded-lg border px-2 py-1 text-xs font-medium transition ${
+                onClick={toggleFeedback}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition ${
                   feedbackOpen
                     ? "border-accent bg-accent-soft text-accent-ink"
                     : "border-line bg-background text-muted hover:text-foreground"
                 }`}
               >
                 💬 강사 피드백
+                {hasUnreadFeedback && (
+                  <span aria-label="새 피드백" className="size-1.5 rounded-full bg-accent" />
+                )}
               </button>
             )}
             {(language === "html" || isRunnable(language)) && (
@@ -839,6 +864,11 @@ export default function ProjectWorkspace({
                             </label>
                           ))}
                         </div>
+                        <p className="text-[11px] text-muted">
+                          {conflict.theirs.length > 0 && conflict.mine.length > 0
+                            ? "둘 다 같은 줄을 고쳤어요. '둘 다 넣기'를 고르면 최신 원본 아래에 내 코드가 이어 붙어요."
+                            : "한쪽은 줄을 지웠고 다른 한쪽은 고쳤어요. 원하는 결과를 골라주세요."}
+                        </p>
                       </fieldset>
                     )
                   )}
