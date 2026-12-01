@@ -1,12 +1,15 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { findMember } from "@/lib/auth";
 import { generateClassCode, generateOwnerToken, hashOwnerToken, MAX_PROJECTS_PER_CLASS, normalizeClassCode } from "@/lib/classroom";
 import { findClassroomByToken, findClassProject } from "@/lib/classroomAuth";
+import type { ClassTeamSummary } from "@/lib/classroomDashboard";
 import { connectDB } from "@/lib/db";
+import { buildInviteUrl } from "@/lib/invite";
 import { BAD_REQUEST_MESSAGE, NOT_MEMBER_MESSAGE, RETRY_MESSAGE } from "@/lib/ui";
 import { MAX_CODE_CHARS } from "@/lib/validation";
 import { Classroom } from "@/models/Classroom";
@@ -241,6 +244,72 @@ export async function updateProjectFeedback(
     return { ok: true, feedback: parsed.data, feedbackAt: now ? now.toISOString() : null };
   } catch (error) {
     console.error("[class] 피드백 저장 실패", error instanceof Error ? error.name : "unknown");
+    return { error: RETRY_MESSAGE };
+  }
+}
+
+const batchTeamsSchema = z.object({
+  count: z.number().int().min(1, "1팀 이상 입력해주세요.").max(30, "한 번에 최대 30팀까지 만들 수 있어요."),
+  prefix: z.string().trim().max(20, "팀 이름 앞말은 20자 이하로 입력해주세요.").default(""),
+});
+
+export type BatchTeamInvite = { title: string; inviteUrl: string };
+
+// 강사용: 수업 첫날 팀을 한 번에 생성하고 각 팀 초대 링크 목록을 돌려준다 (시작 코드가 있으면 자동 반영)
+export async function createClassTeams(
+  token: string,
+  count: number,
+  prefix = ""
+): Promise<{ error?: string; teams?: ClassTeamSummary[]; inviteLinks?: BatchTeamInvite[] }> {
+  const parsed = batchTeamsSchema.safeParse({ count, prefix });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  try {
+    const classroom = await findClassroomByToken(token);
+    if (!classroom) return { error: BAD_REQUEST_MESSAGE };
+
+    const existing = await Project.countDocuments({ classroomId: classroom._id });
+    if (existing + parsed.data.count > MAX_PROJECTS_PER_CLASS) {
+      const remain = Math.max(0, MAX_PROJECTS_PER_CLASS - existing);
+      return { error: `수업당 최대 ${MAX_PROJECTS_PER_CLASS}팀까지 가능해요. (현재 추가 가능: ${remain}팀)` };
+    }
+
+    const starterCode = classroom.starterCode ?? "";
+    const labelPrefix = parsed.data.prefix ? `${parsed.data.prefix} ` : "";
+    const docs = Array.from({ length: parsed.data.count }, (_, idx) => ({
+      title: `${labelPrefix}${existing + idx + 1}조`,
+      members: [],
+      mainCode: starterCode,
+      inviteToken: randomBytes(16).toString("base64url"),
+      classroomId: classroom._id,
+    }));
+
+    const created = await Project.insertMany(docs);
+    const inviteLinks: BatchTeamInvite[] = await Promise.all(
+      created.map(async (p) => ({
+        title: p.title,
+        inviteUrl: await buildInviteUrl(p.inviteToken),
+      }))
+    );
+
+    const teams: ClassTeamSummary[] = created.map((p) => ({
+      id: String(p._id),
+      title: p.title,
+      memberCount: 0,
+      submitted: 0,
+      merged: 0,
+      reviews: 0,
+      topShare: 0,
+      quiet: [],
+      hasFeedback: false,
+      lastActiveAt: null,
+      rows: [],
+    }));
+
+    revalidatePath(`/class/${token}`);
+    return { teams, inviteLinks };
+  } catch (error) {
+    console.error("[class] 팀 일괄 생성 실패", error instanceof Error ? error.name : "unknown");
     return { error: RETRY_MESSAGE };
   }
 }

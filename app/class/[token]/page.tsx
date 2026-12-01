@@ -18,7 +18,7 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
 
   // 이 수업에 연결된 프로젝트만 조회한다 (멀티테넌시 격리)
   const projects = await Project.find({ classroomId: classroom._id })
-    .select({ title: 1, members: 1 })
+    .select({ title: 1, members: 1, instructorFeedback: 1 })
     .sort({ title: 1 })
     .limit(MAX_PROJECTS_PER_CLASS)
     .lean();
@@ -47,6 +47,7 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
       reviews: totals.reviews,
       topShare,
       quiet: totals.quiet,
+      hasFeedback: Boolean(p.instructorFeedback?.trim()),
       lastActiveAt: last ? last.toISOString() : null,
       rows: rows.map((r) => ({
         nickname: r.nickname,

@@ -71,17 +71,30 @@ export async function joinProject(_prev: FormState, formData: FormData): Promise
     return { error: RETRY_MESSAGE };
   }
 
-  // 같은 닉네임이 없을 때만 추가 (조건부 원자적 업데이트로 동시 합류 시 중복 방지)
+  // 빈 팀(강사가 일괄 생성한 팀)에 첫 번째로 합류하는 사람은 LEADER, 이후 합류자는 MEMBER로 원자적 배정
   const recoveryCode = generateRecoveryCode();
-  const project = await Project.findOneAndUpdate(
+  const recoveryHash = hashRecoveryCode(recoveryCode);
+  let project = await Project.findOneAndUpdate(
     {
       inviteToken: parsed.data.token,
-      "members.nickname": { $ne: parsed.data.nickname },
-      [`members.${MAX_MEMBERS_PER_PROJECT - 1}`]: { $exists: false }, // 멤버 수 상한
+      "members.0": { $exists: false },
     },
-    { $push: { members: { nickname: parsed.data.nickname, role: "MEMBER", recoveryHash: hashRecoveryCode(recoveryCode) } } },
-    { returnDocument: "after" } // 갱신된 문서를 돌려받는다 (예전 옵션 `new: true`는 mongoose에서 더 이상 권장하지 않는다)
+    { $push: { members: { nickname: parsed.data.nickname, role: "LEADER", recoveryHash } } },
+    { returnDocument: "after" }
   );
+
+  if (!project) {
+    // 같은 닉네임이 없을 때만 추가 (조건부 원자적 업데이트로 동시 합류 시 중복 방지)
+    project = await Project.findOneAndUpdate(
+      {
+        inviteToken: parsed.data.token,
+        "members.nickname": { $ne: parsed.data.nickname },
+        [`members.${MAX_MEMBERS_PER_PROJECT - 1}`]: { $exists: false }, // 멤버 수 상한
+      },
+      { $push: { members: { nickname: parsed.data.nickname, role: "MEMBER", recoveryHash } } },
+      { returnDocument: "after" } // 갱신된 문서를 돌려받는다 (예전 옵션 `new: true`는 mongoose에서 더 이상 권장하지 않는다)
+    );
+  }
 
   if (!project) {
     const found = await Project.findOne({ inviteToken: parsed.data.token }).select("members").lean();
