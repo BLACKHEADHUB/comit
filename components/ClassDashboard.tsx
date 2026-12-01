@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { regenerateClassCode, regenerateOwnerToken, unlinkClassProject, updateClassroom } from "@/app/actions/classroom";
+import {
+  createClassTeams,
+  regenerateClassCode,
+  regenerateOwnerToken,
+  unlinkClassProject,
+  updateClassroom,
+  type BatchTeamInvite,
+} from "@/app/actions/classroom";
 import {
   buildClassCsv,
   filterAndSortTeams,
@@ -22,9 +29,10 @@ const FILTERS: { id: ClassFilter; label: string }[] = [
   { id: "concentrated", label: "몰림 주의 (80%+)" },
   { id: "no-submissions", label: "제출 0건" },
   { id: "quiet", label: "조용한 팀원 있음" },
+  { id: "no-feedback", label: "피드백 미작성" },
 ];
 
-// 강사용 수업 대시보드: 반 요약, 검색·필터·정렬, 성적/평가용 CSV 내보내기, 반 코드·수업 설정·팀 연결 해제
+// 강사용 수업 대시보드: 반 요약, 검색·필터·정렬, 성적/평가용 CSV 내보내기, 반 코드·수업 설정·팀 일괄 생성·연결 해제
 export default function ClassDashboard({
   token,
   initialTitle,
@@ -58,6 +66,11 @@ export default function ClassDashboard({
 
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchCount, setBatchCount] = useState(5);
+  const [batchPrefix, setBatchPrefix] = useState("");
+  const [batchInvites, setBatchInvites] = useState<BatchTeamInvite[]>([]);
+  const [invitesCopied, setInvitesCopied] = useState(false);
   const [confirmResetLink, setConfirmResetLink] = useState(false);
   const [draftTitle, setDraftTitle] = useState(initialTitle);
   const [draftInstructor, setDraftInstructor] = useState(initialInstructor);
@@ -150,6 +163,32 @@ export default function ClassDashboard({
     });
   };
 
+  const handleBatchCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await createClassTeams(token, batchCount, batchPrefix);
+      if (res.error || !res.teams || !res.inviteLinks) {
+        setFeedback({ type: "error", text: res.error ?? "팀을 만들지 못했어요." });
+        return;
+      }
+      setTeams((prev) => [...prev, ...res.teams!]);
+      setBatchInvites(res.inviteLinks);
+      setBatchOpen(false);
+      setFeedback({ type: "ok", text: `${res.teams.length}개 팀을 만들었어요. 아래 초대 링크를 학생들에게 나눠주세요.` });
+    });
+  };
+
+  const copyAllInvites = async () => {
+    const text = batchInvites.map((item) => `${item.title}: ${item.inviteUrl}`).join("\n");
+    if (await copyText(text)) {
+      setInvitesCopied(true);
+      setTimeout(() => setInvitesCopied(false), 2000);
+    } else {
+      showForManualCopy(text);
+    }
+  };
+
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -159,6 +198,13 @@ export default function ClassDashboard({
           {instructorName && <p className="text-sm text-muted">{instructorName}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => setBatchOpen((v) => !v)}
+          >
+            {batchOpen ? "닫기" : "팀 일괄 생성"}
+          </button>
           <button
             type="button"
             className={btnSecondary}
@@ -212,6 +258,63 @@ export default function ClassDashboard({
           </div>
         </div>
       </header>
+
+      {batchOpen && (
+        <form onSubmit={handleBatchCreate} className={`${card} flex flex-col gap-3 p-4`}>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-xs font-medium sm:w-32">
+              만들 팀 수 (1~30)
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={batchCount}
+                onChange={(e) => setBatchCount(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                className={inputClass}
+              />
+            </label>
+            <label className="flex flex-1 flex-col gap-1 text-xs font-medium">
+              팀 이름 앞말 (선택, 비우면 1조, 2조...)
+              <input
+                value={batchPrefix}
+                onChange={(e) => setBatchPrefix(e.target.value)}
+                maxLength={20}
+                placeholder="예) A반"
+                className={inputClass}
+              />
+            </label>
+            <button type="submit" disabled={pending} className={btnPrimary}>
+              {pending ? "생성 중..." : `${batchCount}개 팀 만들기`}
+            </button>
+          </div>
+          <p className="text-[11px] text-muted">
+            등록된 시작 코드가 있으면 모든 팀에 자동으로 채워지며, 각 팀에 첫 번째로 입장하는 학생이 자동으로 팀장이 돼요.
+          </p>
+        </form>
+      )}
+
+      {batchInvites.length > 0 && (
+        <section className={`${card} flex flex-col gap-2 p-4 text-xs`} aria-label="생성된 팀 초대 링크">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">🔗 방금 만든 팀 초대 링크 ({batchInvites.length}팀)</h2>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={copyAllInvites} className={btnSecondary}>
+                {invitesCopied ? "✓ 전체 복사됨" : "전체 링크 복사"}
+              </button>
+              <button type="button" onClick={() => setBatchInvites([])} className={btnGhost}>
+                닫기
+              </button>
+            </div>
+          </div>
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-line bg-surface p-2.5 font-mono text-[11px]">
+            {batchInvites.map((item) => (
+              <li key={item.inviteUrl} className="truncate">
+                <strong className="font-sans font-semibold text-foreground">{item.title}:</strong> {item.inviteUrl}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {editing && (
         <form onSubmit={handleSaveInfo} className={`${card} flex flex-col gap-3 p-4`}>
@@ -380,6 +483,7 @@ export default function ClassDashboard({
                     <th scope="col" className="px-2 py-2.5 text-right font-medium">리뷰</th>
                     <th scope="col" className="px-2 py-2.5 font-medium" title="반영된 줄 중 가장 많이 쓴 한 사람의 비율">한 사람 몰림</th>
                     <th scope="col" className="px-2 py-2.5 font-medium">최근 2주 조용한 팀원</th>
+                    <th scope="col" className="px-2 py-2.5 font-medium">피드백</th>
                     <th scope="col" className="px-2 py-2.5 font-medium">마지막 활동</th>
                     <th scope="col" className="px-4 py-2.5 text-right font-medium">관리</th>
                   </tr>
@@ -408,6 +512,11 @@ export default function ClassDashboard({
                         )}
                       </td>
                       <td className="px-2 py-3 text-xs">{t.quiet.length > 0 ? t.quiet.join(", ") : <span className="text-muted">없음</span>}</td>
+                      <td className="px-2 py-3">
+                        <span className={`${badge} ${t.hasFeedback ? "bg-ok-soft text-ok" : "bg-surface text-muted ring-1 ring-line"}`}>
+                          {t.hasFeedback ? "💬 작성됨" : "미작성"}
+                        </span>
+                      </td>
                       <td className="px-2 py-3 text-xs text-muted">{t.lastActiveAt ? formatTime(t.lastActiveAt) : "아직 없음"}</td>
                       <td className="px-4 py-3 text-right">
                         {confirmUnlinkId === t.id ? (

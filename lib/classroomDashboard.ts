@@ -10,6 +10,7 @@ export type ClassTeamSummary = {
   reviews: number;
   topShare: number;
   quiet: string[];
+  hasFeedback: boolean;
   lastActiveAt: string | null; // ISO 문자열 (Server → Client 직렬화용)
   rows: {
     nickname: string;
@@ -25,7 +26,7 @@ export type ClassTeamSummary = {
   }[];
 };
 
-export type ClassFilter = "all" | "concentrated" | "no-submissions" | "quiet";
+export type ClassFilter = "all" | "concentrated" | "no-submissions" | "quiet" | "no-feedback";
 export type ClassSort = "title" | "recent" | "topShare" | "submitted";
 
 // 반 전체 상단 요약 숫자 계산
@@ -60,6 +61,7 @@ export function filterAndSortTeams(
     if (filter === "concentrated") return t.merged > 0 && t.memberCount > 1 && t.topShare >= 80;
     if (filter === "no-submissions") return t.submitted === 0;
     if (filter === "quiet") return t.quiet.length > 0;
+    if (filter === "no-feedback") return !t.hasFeedback;
     return true;
   });
 
