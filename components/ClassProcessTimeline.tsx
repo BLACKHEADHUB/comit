@@ -18,6 +18,7 @@ type ViewMode = "code" | "diff";
 export default function ClassProcessTimeline({ items }: { items: ClassTimelineItem[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [mode, setMode] = useState<ViewMode>("diff");
+  const mergedIds = items.filter((i) => i.mergedCode !== null).map((i) => i.id);
 
   if (items.length === 0) {
     return (
@@ -42,6 +43,9 @@ export default function ClassProcessTimeline({ items }: { items: ClassTimelineIt
         {items.map((item) => {
           const st = STATUS_STYLE[item.status];
           const isOpen = openId === item.id;
+          const mergedIdx = mergedIds.indexOf(item.id);
+          const prevMergedId = mergedIdx > 0 ? mergedIds[mergedIdx - 1] : null;
+          const nextMergedId = mergedIdx >= 0 && mergedIdx < mergedIds.length - 1 ? mergedIds[mergedIdx + 1] : null;
           return (
             <li key={item.id} className="rounded-xl border border-line bg-surface/50 px-3 py-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -76,25 +80,47 @@ export default function ClassProcessTimeline({ items }: { items: ClassTimelineIt
               </div>
               {isOpen && item.mergedCode !== null && (
                 <div className="mt-2.5 flex flex-col gap-2 rounded-xl border border-line bg-background p-3">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setMode("diff")}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                        mode === "diff" ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      이전과 비교 (Diff)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode("code")}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                        mode === "code" ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      전체 코드
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setMode("diff")}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                          mode === "diff" ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        이전과 비교 (Diff)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMode("code")}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                          mode === "code" ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        전체 코드
+                      </button>
+                    </div>
+                    {mergedIds.length > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={!prevMergedId}
+                          onClick={() => prevMergedId && setOpenId(prevMergedId)}
+                          className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:text-foreground disabled:opacity-40"
+                        >
+                          ◀ 이전 반영
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!nextMergedId}
+                          onClick={() => nextMergedId && setOpenId(nextMergedId)}
+                          className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:text-foreground disabled:opacity-40"
+                        >
+                          다음 반영 ▶
+                        </button>
+                      </div>
+                    )}
                   </div>
                   {mode === "diff" ? (
                     <ChangePreview
