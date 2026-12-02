@@ -47,25 +47,75 @@ const RESPONSE_SCHEMA = {
   required: ["summary", "warning", "concept"],
 };
 
-// 일시적인 서버 오류(429 한도 초과, 503 과부하)만 재시도 대상으로 본다
+// 일시적인 서버 오류를 재시도 대상으로 지정 + 429, 503 말고도 추가적인 일시적 서버 오류 대응
 const isRetryable = (error: unknown) => {
   const status = (error as { status?: number })?.status;
-  return status === 429 || status === 503;
+
+  return [429, 500, 502, 503, 504].includes(status ?? 0);
 };
 
-// 에러 객체 전체(요청 정보 포함 가능)를 찍지 않고 상태 코드와 메시지만 로그로 남긴다 (API 키 노출 방지)
+// AI 오류를 분류하고 민감한 정보가 포함되지 않도록 로그를 기록한다.
 function logAiError(error: unknown) {
-  const status = (error as { status?: number })?.status ?? "-";
-  let message = error instanceof Error ? error.message : String(error);
+  // 오류의 HTTP 상태 코드 확인
+  const status =
+    typeof error === "object" && error !== null && "status" in error
+      ? error.status
+      : "-";
+
+  // 오류 이름 확인
+  const errorName =
+    error instanceof Error ? error.name : "UnknownError";
+
+  // 오류 메시지 추출
+  let message =
+    error instanceof Error ? error.message : "Unknown error";
+
+  // SDK 오류 메시지가 JSON 형식인 경우 실제 오류 메시지만 추출
   try {
-    message = JSON.parse(message)?.error?.message ?? message; // SDK 에러 메시지는 JSON 문자열일 때가 많다
-  } catch {}
-  console.error(`[AI] 분석 실패 (status: ${status}): ${message.slice(0, 300)}`);
+    const parsed = JSON.parse(message);
+    message = parsed?.error?.message ?? message;
+  } catch {
+    // 일반 문자열이면 기존 메시지 유지
+  }
+
+  // API 키 등 민감한 정보가 로그에 노출되지 않도록 마스킹
+  message = message
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+    .slice(0, 300);
+
+  // 오류 유형, HTTP 상태 코드, 실제 호출 횟수와 소요 시간 기록
+  const metadata = error as {
+    attempts?: number;
+    durationMs?: number;
+};
+
+  console.error("[AI] 분석 실패", {
+    type: errorName,
+    status,
+    attempts: metadata.attempts ?? "-",
+    durationMs: metadata.durationMs ?? "-",
+    message,
+  });
 }
 
-// 전체 코드가 아니라 바뀐 부분(unified diff)만 AI에 보낸다. 캐시 키도 이 diff로 만든다
 export function buildDiff(beforeCode: string, afterCode: string): string {
-  return createPatch("code", beforeCode, afterCode, undefined, undefined, { context: 3 }).slice(0, MAX_DIFF_CHARS);
+  const diff = createPatch(
+    "code",
+    beforeCode,
+    afterCode,
+    undefined,
+    undefined,
+    { context: 3 }
+  );
+
+  if (diff.length > MAX_DIFF_CHARS) { // + 12000자 이후 무조건 삭제 -> 초과 여부 검사 | 일부 변경 사항만 AI에 전달 -> 불완전한 분석 방지 | 전체 분석처럼 결과 표시 가능 -> 초과시 Fallback 처리
+    throw new Error(
+      `DIFF_TOO_LARGE: 변경 내역이 최대 허용 크기(${MAX_DIFF_CHARS}자)를 초과했습니다.`
+    );
+  }
+
+  return diff;
 }
 
 // 요청 한도 초과로 AI 분석을 건너뛴 제출에 저장하는 리포트
@@ -85,21 +135,80 @@ async function generateJson<T>(prompt: string, systemInstruction: string, respon
 
   const ai = new GoogleGenAI({ apiKey });
   const signal = AbortSignal.timeout(AI_TIMEOUT_MS);
+  const startTime = Date.now();
 
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: { systemInstruction, responseMimeType: "application/json", responseJsonSchema, abortSignal: signal },
-      });
-      return schema.parse(JSON.parse(response.text ?? ""));
-    } catch (error) {
-      if (attempt >= 2 || !isRetryable(error)) throw error;
-      await new Promise((r) => setTimeout(r, 1000)); // 잠깐 쉬고 한 번만 재시도
-    }
-  }
+const MAX_ATTEMPTS = 3;
+const BASE_RETRY_DELAY_MS = 500;
+
+for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: "application/json",
+        responseJsonSchema,
+        abortSignal: signal,
+      },
+    });
+
+// Gemini 응답에서 불필요한 공백 제거
+const responseText = response.text?.trim();
+
+// 응답이 비어 있는지 확인
+if (!responseText) {
+  throw new Error("AI_EMPTY_RESPONSE");
 }
+
+let parsed: unknown;
+
+try {
+  // Gemini 응답 문자열을 JSON 객체로 변환
+  parsed = JSON.parse(responseText);
+} catch {
+  // JSON 형식이 잘못된 경우 오류 발생
+  throw new Error("AI_INVALID_JSON");
+}
+
+// 변환된 JSON 데이터가 지정된 Zod 스키마에 맞는지 검사
+const result = schema.safeParse(parsed);
+
+if (!result.success) {
+  // 필수 필드 누락 또는 데이터 타입 불일치 시 오류 발생
+  throw new Error("AI_SCHEMA_VALIDATION_FAILED");
+}
+
+// 모든 검증을 통과한 데이터 반환
+return result.data;
+
+} catch (error) {
+  // 최대 재시도 횟수에 도달했거나 재시도할 수 없는 오류라면
+  // 실제 호출 횟수와 전체 소요 시간을 오류 객체에 추가한다.
+  if (attempt >= MAX_ATTEMPTS || !isRetryable(error)) {
+  // 첫 호출부터 최종 실패까지 걸린 시간 계산
+    const durationMs = Date.now() - startTime;
+
+    // 기존 오류 정보는 유지하면서 호출 횟수와 소요 시간 추가
+    throw Object.assign(
+      error instanceof Error ? error : new Error(String(error)),
+      {
+        attempts: attempt,
+        durationMs,
+      }
+    );
+}
+
+    const delay =
+      BASE_RETRY_DELAY_MS * 2 ** (attempt - 1) +
+      Math.random() * 250;
+
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+} // + 최대 호출 3회로 증가 | 15초 타임아웃 유지 | 첫번째 대기 -> 1초에서 0.5초~0.75초로 변경 | 두번째 대기 -> 1~1.25초 추가 | 대기 방식 -> 고정에서 랜덤 지연 + 지수 백오프로 변경
+
+throw new Error("AI 호출 최대 재시도 횟수 초과");
+  }
 
 // 프롬프트 인젝션 완화: 사용자 코드나 질문 안의 닫는 구분 태그를 무력화해 지시문 영역으로 탈출하지 못하게 한다
 function escapeTag(text: string, tag: string): string {

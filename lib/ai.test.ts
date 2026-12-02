@@ -23,10 +23,11 @@ describe("buildDiff", () => {
     expect(diff).not.toContain("line 40");
   });
 
-  it("너무 긴 diff는 12,000자로 자른다", () => {
-    const diff = buildDiff("", "x".repeat(50) + "\n".repeat(1) + "y\n".repeat(20_000));
-    expect(diff.length).toBe(12_000);
-  });
+  it("너무 긴 diff는 잘라서 보내지 않고 오류를 발생시킨다", () => {
+  expect(() =>
+    buildDiff("", "x".repeat(50) + "\n" + "y\n".repeat(20_000))
+  ).toThrow("DIFF_TOO_LARGE");
+});
 
   it("같은 입력이면 같은 결과 (캐시 키로 쓰기 때문)", () => {
     expect(buildDiff("a\n", "b\n")).toBe(buildDiff("a\n", "b\n"));
@@ -109,15 +110,21 @@ describe("analyzeSubmission", () => {
   });
 
   it("재시도도 실패하면 기본 리포트", async () => {
-    vi.useFakeTimers();
-    generateContent.mockRejectedValue(Object.assign(new Error("limit"), { status: 429 }));
-    const pending = analyzeSubmission("a", "b");
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(await pending).toBe(FALLBACK_REPORT);
-    expect(generateContent).toHaveBeenCalledTimes(2);
-  });
+  vi.useFakeTimers();
+
+  generateContent.mockRejectedValue(
+    Object.assign(new Error("limit"), { status: 429 })
+  );
+
+  const pending = analyzeSubmission("a", "b");
+
+  await vi.advanceTimersByTimeAsync(3000);
+
+  expect(await pending).toBe(FALLBACK_REPORT);
+  expect(generateContent).toHaveBeenCalledTimes(3);
 });
 
+});
 describe("buildAskPrompt", () => {
   const before = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n");
   const after = before.replace("line 20", "line twenty");
