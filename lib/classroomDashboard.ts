@@ -24,6 +24,8 @@ export type ClassTeamSummary = {
     reviews: number;
     bugsFound: number;
     replies: number;
+    stale: number; // 이 사람의 충돌(STALE) 제출 수
+    blocked: boolean; // 가장 최근 제출이 STALE (아직 다시 제출 못 함)
     lastActiveAt: string | null;
   }[];
 };
@@ -116,12 +118,15 @@ export function buildClassCsv(teams: ClassTeamSummary[]): string {
     "버그 발견",
     "답글",
     "마지막 활동(ISO)",
+    // 새 열은 맨 뒤에 붙인다: 이미 엑셀 수식이나 표를 만들어 둔 강사의 열 위치가 바뀌지 않도록
+    "충돌 제출",
+    "다시 제출 필요",
   ];
   const lines = [header.map(escapeCsvCell).join(",")];
 
   for (const team of teams) {
     if (team.rows.length === 0) {
-      lines.push([team.title, "없음", "없음", 0, 0, 0, 0, 0, 0, 0, "없음"].map(escapeCsvCell).join(","));
+      lines.push([team.title, "없음", "없음", 0, 0, 0, 0, 0, 0, 0, "없음", 0, "아니오"].map(escapeCsvCell).join(","));
       continue;
     }
     for (const row of team.rows) {
@@ -138,6 +143,8 @@ export function buildClassCsv(teams: ClassTeamSummary[]): string {
           row.bugsFound,
           row.replies,
           row.lastActiveAt ?? "없음",
+          row.stale,
+          row.blocked ? "예" : "아니오",
         ]
           .map(escapeCsvCell)
           .join(",")

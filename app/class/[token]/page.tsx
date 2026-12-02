@@ -61,6 +61,8 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
         reviews: r.reviews,
         bugsFound: r.bugsFound,
         replies: r.replies,
+        stale: r.staleCount,
+        blocked: r.blocked,
         lastActiveAt: r.lastActiveAt ? r.lastActiveAt.toISOString() : null,
       })),
     };
