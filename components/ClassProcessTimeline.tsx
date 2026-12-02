@@ -4,12 +4,13 @@ import { useState } from "react";
 import ChangePreview from "@/components/ChangePreview";
 import type { ClassTimelineItem } from "@/lib/classTimeline";
 import { formatTime } from "@/lib/tags";
-import { badge, card } from "@/lib/ui";
+import { STATUS_META, badge, card } from "@/lib/ui";
 
+// 상태 이름은 학생 화면과 같은 STATUS_META를 쓴다 (한 상태를 화면마다 다르게 부르지 않도록)
 const STATUS_STYLE = {
-  MERGED: { label: "반영됨", cls: "bg-ok-soft text-ok" },
-  PENDING: { label: "검토 대기", cls: "bg-accent-soft text-accent-ink" },
-  STALE: { label: "충돌/재제출", cls: "bg-warn-soft text-warn" },
+  MERGED: { label: STATUS_META.MERGED.label, cls: "bg-ok-soft text-ok" },
+  PENDING: { label: STATUS_META.PENDING.label, cls: "bg-accent-soft text-accent-ink" },
+  STALE: { label: STATUS_META.STALE.label, cls: "bg-warn-soft text-warn" },
 } as const;
 
 type ViewMode = "code" | "diff";
