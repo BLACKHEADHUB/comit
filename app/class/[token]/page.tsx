@@ -45,6 +45,7 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
       submitted: totals.submitted,
       merged: totals.merged,
       stale: totals.stale,
+      blocked: totals.blocked,
       reviews: totals.reviews,
       topShare,
       quiet: totals.quiet,

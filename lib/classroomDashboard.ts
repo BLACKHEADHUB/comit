@@ -8,6 +8,7 @@ export type ClassTeamSummary = {
   submitted: number;
   merged: number;
   stale: number; // 충돌(STALE)로 막혔던 제출 수 (다시 제출한 것도 포함)
+  blocked: number; // 지금도 다시 제출을 못 한 팀원 수 (가장 최근 제출이 STALE)
   reviews: number;
   topShare: number;
   quiet: string[];
@@ -27,7 +28,7 @@ export type ClassTeamSummary = {
   }[];
 };
 
-export type ClassFilter = "all" | "concentrated" | "no-submissions" | "quiet" | "no-feedback";
+export type ClassFilter = "all" | "concentrated" | "no-submissions" | "quiet" | "no-feedback" | "blocked";
 export type ClassSort = "title" | "recent" | "topShare" | "submitted";
 
 // 반 전체 상단 요약 숫자 계산
@@ -40,6 +41,8 @@ export function summarizeClass(teams: ClassTeamSummary[]) {
     concentratedCount: teams.filter((t) => t.merged > 0 && t.memberCount > 1 && t.topShare >= 80).length,
     // 아직 제출이 0건인 팀 수
     noSubmissionCount: teams.filter((t) => t.submitted === 0).length,
+    // 다시 제출을 못 한 팀원이 있는 팀 수 (강사가 먼저 도와줄 팀)
+    blockedTeamCount: teams.filter((t) => t.blocked > 0).length,
   };
 }
 
@@ -63,6 +66,7 @@ export function filterAndSortTeams(
     if (filter === "no-submissions") return t.submitted === 0;
     if (filter === "quiet") return t.quiet.length > 0;
     if (filter === "no-feedback") return !t.hasFeedback;
+    if (filter === "blocked") return t.blocked > 0;
     return true;
   });
 

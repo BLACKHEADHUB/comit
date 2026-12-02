@@ -15,6 +15,7 @@ const sampleTeams: ClassTeamSummary[] = [
     submitted: 10,
     merged: 6,
     stale: 0,
+    blocked: 0,
     reviews: 8,
     topShare: 85,
     quiet: ["민수"],
@@ -54,6 +55,7 @@ const sampleTeams: ClassTeamSummary[] = [
     submitted: 0,
     merged: 0,
     stale: 0,
+    blocked: 0,
     reviews: 0,
     topShare: 0,
     quiet: ["철수", "지영"],
@@ -67,7 +69,8 @@ const sampleTeams: ClassTeamSummary[] = [
     memberCount: 2,
     submitted: 4,
     merged: 4,
-    stale: 0,
+    stale: 1,
+    blocked: 1,
     reviews: 6,
     topShare: 55,
     quiet: [],
@@ -85,6 +88,7 @@ describe("summarizeClass", () => {
       totalMerged: 10,
       concentratedCount: 1,
       noSubmissionCount: 1,
+      blockedTeamCount: 1,
     });
   });
 });
@@ -100,6 +104,7 @@ describe("filterAndSortTeams", () => {
     expect(filterAndSortTeams(sampleTeams, "", "no-submissions", "title").map((t) => t.id)).toEqual(["2"]);
     expect(filterAndSortTeams(sampleTeams, "", "quiet", "title").map((t) => t.id)).toEqual(["2", "1"]);
     expect(filterAndSortTeams(sampleTeams, "", "no-feedback", "title").map((t) => t.id)).toEqual(["3", "2"]);
+    expect(filterAndSortTeams(sampleTeams, "", "blocked", "title").map((t) => t.id)).toEqual(["3"]);
     expect(filterAndSortTeams(sampleTeams, "", "all", "recent").map((t) => t.id)).toEqual(["3", "1", "2"]);
     expect(filterAndSortTeams(sampleTeams, "", "all", "topShare").map((t) => t.id)).toEqual(["1", "3", "2"]);
     expect(filterAndSortTeams(sampleTeams, "", "all", "submitted").map((t) => t.id)).toEqual(["1", "3", "2"]);

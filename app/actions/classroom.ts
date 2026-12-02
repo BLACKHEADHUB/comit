@@ -299,6 +299,7 @@ export async function createClassTeams(
       submitted: 0,
       merged: 0,
       stale: 0,
+      blocked: 0,
       reviews: 0,
       topShare: 0,
       quiet: [],

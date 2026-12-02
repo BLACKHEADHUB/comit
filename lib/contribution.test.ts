@@ -91,7 +91,25 @@ describe("teamTotals", () => {
       [comment("팀장", "민수")],
       now
     );
-    expect(teamTotals(rows)).toEqual({ submitted: 3, merged: 1, stale: 0, reviews: 1, quiet: ["지수"] });
+    expect(teamTotals(rows)).toEqual({ submitted: 3, merged: 1, stale: 0, blocked: 0, reviews: 1, quiet: ["지수"] });
+  });
+
+  it("가장 최근 제출이 STALE인 사람만 '다시 제출 필요'로 센다 (이미 다시 제출했으면 제외)", () => {
+    const rows = buildContribution(
+      members,
+      [
+        sub("민수", "STALE", "", "a", 5), // 충돌 → 아래에서 다시 제출함
+        sub("민수", "PENDING", "", "a2", 2),
+        sub("지수", "MERGED", "", "b", 6),
+        sub("지수", "STALE", "", "b2", 1), // 가장 최근이 STALE → 아직 막힘
+      ],
+      [],
+      now
+    );
+    const by = Object.fromEntries(rows.map((r) => [r.nickname, r]));
+    expect(by["민수"].blocked).toBe(false);
+    expect(by["지수"].blocked).toBe(true);
+    expect(teamTotals(rows).blocked).toBe(1);
   });
 
   it("충돌(STALE)로 막힌 제출 수를 합쳐 알려준다 (강사 대시보드용)", () => {
