@@ -589,7 +589,7 @@ export default function ProjectWorkspace({
         {oldDraft && (
           <div role="status" className={`${noticeWarn} m-3 mb-0 flex flex-col gap-2`}>
             <p className="leading-relaxed">
-              <strong className="font-semibold">이전에 쓰던 코드가 남아 있어요.</strong> 그 사이 다른 변경이 병합돼서 원본이 바뀌었어요.
+              <strong className="font-semibold">이전에 쓰던 코드가 남아 있어요.</strong> 그 사이 다른 변경이 병합돼서 원본이 달라졌어요.
               에디터에는 최신 원본을 보여주고 있어요.
             </p>
             <div className="flex flex-wrap items-center gap-2">
