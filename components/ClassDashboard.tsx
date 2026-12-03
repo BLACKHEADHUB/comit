@@ -21,7 +21,7 @@ import {
 } from "@/lib/classroomDashboard";
 import { copyText, showForManualCopy } from "@/lib/clipboard";
 import { formatTime } from "@/lib/tags";
-import { badge, btnGhost, btnPrimary, btnSecondary, card, inputClass, noticeError, noticeOk } from "@/lib/ui";
+import { STALE_HINT, STATUS_META, badge, btnGhost, btnPrimary, btnSecondary, card, inputClass, noticeError, noticeOk } from "@/lib/ui";
 import { MAX_CODE_CHARS } from "@/lib/validation";
 
 const FILTERS: { id: ClassFilter; label: string }[] = [
@@ -499,6 +499,16 @@ export default function ClassDashboard({
                       <td className="px-2 py-3 text-right tabular-nums">{t.memberCount}</td>
                       <td className="px-2 py-3 text-right tabular-nums">
                         {t.merged} / {t.submitted}
+                        {/* 충돌로 막혔던 제출이 있으면 눈에 띄게: 학생 화면의 "다시 제출 필요"와 같은 이름·아이콘을 쓴다 */}
+                        {t.stale > 0 && (
+                          <span
+                            title={`${STALE_HINT} (다시 제출한 것도 포함한 건수)`}
+                            className={`${badge} ${STATUS_META.STALE.style} ml-2 !px-1.5 !py-0 !text-[11px]`}
+                          >
+                            <span aria-hidden>{STATUS_META.STALE.icon}</span>
+                            {STATUS_META.STALE.label} {t.stale}
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 py-3 text-right tabular-nums">{t.reviews}</td>
                       <td className="px-2 py-3">

@@ -7,6 +7,7 @@ export type ClassTeamSummary = {
   memberCount: number;
   submitted: number;
   merged: number;
+  stale: number; // 충돌(STALE)로 막혔던 제출 수 (다시 제출한 것도 포함)
   reviews: number;
   topShare: number;
   quiet: string[];

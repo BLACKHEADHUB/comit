@@ -91,6 +91,16 @@ describe("teamTotals", () => {
       [comment("팀장", "민수")],
       now
     );
-    expect(teamTotals(rows)).toEqual({ submitted: 3, merged: 1, reviews: 1, quiet: ["지수"] });
+    expect(teamTotals(rows)).toEqual({ submitted: 3, merged: 1, stale: 0, reviews: 1, quiet: ["지수"] });
+  });
+
+  it("충돌(STALE)로 막힌 제출 수를 합쳐 알려준다 (강사 대시보드용)", () => {
+    const rows = buildContribution(
+      members,
+      [sub("민수", "STALE", "", "a", 1), sub("지수", "STALE", "", "b", 2), sub("철수", "MERGED", "", "c", 3)],
+      [],
+      now
+    );
+    expect(teamTotals(rows).stale).toBe(2);
   });
 });

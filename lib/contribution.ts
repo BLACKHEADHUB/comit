@@ -116,6 +116,7 @@ export function teamTotals(rows: ContributionRow[]) {
   return {
     submitted: rows.reduce((n, r) => n + r.submitted, 0),
     merged: rows.reduce((n, r) => n + r.merged, 0),
+    stale: rows.reduce((n, r) => n + r.staleCount, 0), // 충돌(STALE)로 막혔던 제출 수 (강사 대시보드용)
     reviews: rows.reduce((n, r) => n + r.reviews, 0),
     // 최근 2주 동안 제출도 댓글도 없는 지금 멤버 (조용한 팀원에게 먼저 말을 걸어보라는 안내용)
     quiet: rows.filter((r) => r.role !== "LEFT" && r.weekly.slice(-2).every((n) => n === 0)).map((r) => r.nickname),
