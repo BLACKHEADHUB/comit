@@ -32,6 +32,8 @@ const sampleTeams: ClassTeamSummary[] = [
         reviews: 5,
         bugsFound: 1,
         replies: 2,
+        stale: 1,
+        blocked: true,
         lastActiveAt: "2026-11-20T10:00:00.000Z",
       },
       {
@@ -44,6 +46,8 @@ const sampleTeams: ClassTeamSummary[] = [
         reviews: 3,
         bugsFound: 0,
         replies: 0,
+        stale: 0,
+        blocked: false,
         lastActiveAt: "2026-11-01T10:00:00.000Z",
       },
     ],
@@ -122,7 +126,13 @@ describe("CSV 내보내기", () => {
     const csv = buildClassCsv(sampleTeams.slice(0, 2));
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain("팀(프로젝트),팀원,역할");
-    expect(csv).toContain("알파팀,영희,팀장,7,5,85,85,5,1,2,2026-11-20T10:00:00.000Z");
-    expect(csv).toContain("베타팀,없음,없음,0,0,0,0,0,0,0,없음");
+    expect(csv).toContain("알파팀,영희,팀장,7,5,85,85,5,1,2,2026-11-20T10:00:00.000Z,1,예");
+    expect(csv).toContain("베타팀,없음,없음,0,0,0,0,0,0,0,없음,0,아니오");
+  });
+
+  it("충돌 열은 맨 뒤에 붙고, 막힌 사람이 아니면 '아니오'", () => {
+    const lines = buildClassCsv(sampleTeams.slice(0, 1)).split("\r\n");
+    expect(lines[0].endsWith("마지막 활동(ISO),충돌 제출,다시 제출 필요")).toBe(true);
+    expect(lines[2].endsWith(",0,아니오")).toBe(true);
   });
 });
