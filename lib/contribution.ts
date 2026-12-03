@@ -26,6 +26,7 @@ export type ContributionRow = {
   submitted: number; // 올린 제출 수
   merged: number; // 그중 원본에 반영된 수
   staleCount: number; // 충돌/재제출(STALE) 과정을 겪은 제출 수
+  blocked: boolean; // 가장 최근 제출이 충돌(STALE)이라 아직 다시 제출하지 못한 상태
   linesChanged: number; // 반영된 제출에서 바뀐 줄 수 (한 줄 수정 = 1)
   lineShare: number; // 팀 전체 반영 줄 중 내 몫 (0~100, 반올림)
   reviews: number; // 팀원 제출에 남긴 리뷰 댓글 (답글 제외)
@@ -59,7 +60,7 @@ export function buildContribution(
     if (!row) {
       // 멤버 목록에 없는 이름 = 나간(내보내진) 팀원. 기록은 그대로 보여준다
       row = {
-        nickname, role: "LEFT", submitted: 0, merged: 0, staleCount: 0, linesChanged: 0, lineShare: 0,
+        nickname, role: "LEFT", submitted: 0, merged: 0, staleCount: 0, blocked: false, linesChanged: 0, lineShare: 0,
         reviews: 0, questions: 0, bugsFound: 0, bugsResolved: 0, replies: 0, weekly: Array(REPORT_WEEKS).fill(0), lastActiveAt: null,
       };
       rows.set(nickname, row);
@@ -75,9 +76,14 @@ export function buildContribution(
   // 지금 멤버는 활동이 없어도 표에 나와야 한다 (팀장 → 들어온 순서)
   for (const m of members) rowOf(m.nickname).role = m.role;
 
+  // 사람마다 "가장 최근 제출"의 상태를 기억해 둔다 (그게 STALE이면 아직 다시 제출하지 않은 것)
+  const latest = new Map<string, { at: Date; status: ContributionSubmission["status"] }>();
+
   for (const s of submissions) {
     const row = rowOf(s.author);
     row.submitted += 1;
+    const prev = latest.get(s.author);
+    if (!prev || s.createdAt > prev.at) latest.set(s.author, { at: s.createdAt, status: s.status });
     if (s.status === "MERGED") {
       row.merged += 1;
       row.linesChanged += summarizeChanges(s.beforeCode, s.afterCode).changed;
@@ -101,6 +107,8 @@ export function buildContribution(
     touch(row, c.createdAt);
   }
 
+  for (const [nickname, last] of latest) rowOf(nickname).blocked = last.status === "STALE";
+
   const totalLines = [...rows.values()].reduce((sum, r) => sum + r.linesChanged, 0);
   for (const row of rows.values()) {
     row.lineShare = totalLines > 0 ? Math.round((row.linesChanged / totalLines) * 100) : 0;
@@ -117,6 +125,7 @@ export function teamTotals(rows: ContributionRow[]) {
     submitted: rows.reduce((n, r) => n + r.submitted, 0),
     merged: rows.reduce((n, r) => n + r.merged, 0),
     stale: rows.reduce((n, r) => n + r.staleCount, 0), // 충돌(STALE)로 막혔던 제출 수 (강사 대시보드용)
+    blocked: rows.filter((r) => r.role !== "LEFT" && r.blocked).length, // 지금도 다시 제출을 못 한 팀원 수
     reviews: rows.reduce((n, r) => n + r.reviews, 0),
     // 최근 2주 동안 제출도 댓글도 없는 지금 멤버 (조용한 팀원에게 먼저 말을 걸어보라는 안내용)
     quiet: rows.filter((r) => r.role !== "LEFT" && r.weekly.slice(-2).every((n) => n === 0)).map((r) => r.nickname),

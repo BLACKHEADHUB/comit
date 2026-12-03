@@ -30,6 +30,7 @@ const FILTERS: { id: ClassFilter; label: string }[] = [
   { id: "no-submissions", label: "제출 0건" },
   { id: "quiet", label: "조용한 팀원 있음" },
   { id: "no-feedback", label: "피드백 미작성" },
+  { id: "blocked", label: "다시 제출 필요" },
 ];
 
 // 강사용 수업 대시보드: 반 요약, 검색·필터·정렬, 성적/평가용 CSV 내보내기, 반 코드·수업 설정·팀 일괄 생성·연결 해제
@@ -397,7 +398,7 @@ export default function ClassDashboard({
       </p>
 
       {/* 반 전체 요약 카드 */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <div className={`${card} px-4 py-3`}>
           <p className="text-xs text-muted">연결된 팀</p>
           <p className="mt-0.5 text-2xl font-semibold tabular-nums">
@@ -419,6 +420,12 @@ export default function ClassDashboard({
         <div className={`${card} px-4 py-3`}>
           <p className="text-xs text-muted">제출 0건 팀</p>
           <p className="mt-0.5 text-2xl font-semibold tabular-nums">{summary.noSubmissionCount}팀</p>
+        </div>
+        <div className={`${card} px-4 py-3`}>
+          <p className="text-xs text-muted" title={STALE_HINT}>다시 제출 필요</p>
+          <p className={`mt-0.5 text-2xl font-semibold tabular-nums ${summary.blockedTeamCount > 0 ? "text-warn" : ""}`}>
+            {summary.blockedTeamCount}팀
+          </p>
         </div>
       </section>
 
@@ -499,15 +506,21 @@ export default function ClassDashboard({
                       <td className="px-2 py-3 text-right tabular-nums">{t.memberCount}</td>
                       <td className="px-2 py-3 text-right tabular-nums">
                         {t.merged} / {t.submitted}
-                        {/* 충돌로 막혔던 제출이 있으면 눈에 띄게: 학생 화면의 "다시 제출 필요"와 같은 이름·아이콘을 쓴다 */}
-                        {t.stale > 0 && (
+                        {/* 지금도 다시 제출을 못 한 팀원이 있으면 눈에 띄게, 이미 해결했으면 조용히 건수만 (학생 화면과 같은 이름·아이콘) */}
+                        {t.blocked > 0 ? (
                           <span
-                            title={`${STALE_HINT} (다시 제출한 것도 포함한 건수)`}
+                            title={STALE_HINT}
                             className={`${badge} ${STATUS_META.STALE.style} ml-2 !px-1.5 !py-0 !text-[11px]`}
                           >
                             <span aria-hidden>{STATUS_META.STALE.icon}</span>
-                            {STATUS_META.STALE.label} {t.stale}
+                            {STATUS_META.STALE.label} {t.blocked}명
                           </span>
+                        ) : (
+                          t.stale > 0 && (
+                            <span title="충돌이 있었지만 다시 제출해서 이어간 건수예요" className="ml-2 text-[11px] text-muted">
+                              충돌 {t.stale}건 해결
+                            </span>
+                          )
                         )}
                       </td>
                       <td className="px-2 py-3 text-right tabular-nums">{t.reviews}</td>
