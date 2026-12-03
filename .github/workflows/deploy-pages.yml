@@ -1,4 +1,4 @@
-name: Deploy Comit feedback demo to GitHub Pages
+name: Deploy Comit workflow preview to GitHub Pages
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload static demo
+      - name: Upload workflow preview
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs

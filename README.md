@@ -35,8 +35,8 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
-## 강사 피드백용 시연 페이지
+## Comit 사용 흐름 미리보기
 
-`docs/index.html`은 수업 생성부터 학생 제출, 강사 피드백까지를 보여주는 정적 시연 페이지입니다. GitHub Actions가 `main` 브랜치에 반영된 `docs/` 변경사항을 GitHub Pages에 배포합니다. 이 시연 페이지의 데이터는 브라우저에서만 바뀌며 실제 서비스나 데이터베이스에 저장되지 않습니다.
+`docs/index.html`은 코딩 초보자가 팀 프로젝트를 만들고, 코드를 공유하고, 서로 리뷰한 뒤 병합하는 흐름을 소개하는 정적 안내 페이지입니다. `docs/screenshots/`의 화면 이미지는 실제 사용 흐름을 설명하기 위한 정적 UI 예시이며, 조작 가능한 서비스 화면은 Comit에 방문해 확인할 수 있습니다. GitHub Actions가 `main` 브랜치의 `docs/` 변경사항을 GitHub Pages에 배포합니다.
 
 실제 서비스는 [Vercel 배포 주소](https://comit-psi.vercel.app/)에서 확인할 수 있습니다.
