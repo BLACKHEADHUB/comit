@@ -55,10 +55,17 @@ test("실행·Git 내보내기·접속 중·리뷰 코칭·수업 모드", async
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
   await joinProject(member, inviteUrl, "지수");
-  await leader.getByLabel("언어").selectOption("python");
+  const leaderLanguage = leader.getByLabel("언어");
+  await leaderLanguage.selectOption("python");
+  // 언어 저장 액션이 완료된 뒤 다른 멤버의 즉시 갱신을 확인한다.
+  await expect(leaderLanguage).toHaveValue("python");
+  await expect(leaderLanguage).toBeEnabled();
   await member.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(member.getByLabel("언어")).toHaveValue("python");
-  await member.getByLabel("언어").selectOption("html");
+  const memberLanguage = member.getByLabel("언어");
+  await memberLanguage.selectOption("html");
+  await expect(memberLanguage).toHaveValue("html");
+  await expect(memberLanguage).toBeEnabled();
   await leader.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(leader.getByLabel("언어")).toHaveValue("html");
   await setEditorCode(member, "let total = 0;\nconsole.log(total + 1);\n");
