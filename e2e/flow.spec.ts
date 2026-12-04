@@ -149,10 +149,12 @@ test("협업 전체 흐름", async ({ browser, page: leader }, testInfo) => {
   await expect(leader.getByText("병합 완료!")).toBeVisible();
   await shot(leader, testInfo, "14-merged");
 
-  // --- 충돌: 이전 원본을 기준으로 올렸던 제출은 병합되는 순간 자동으로 STALE("다시 제출 필요")이 된다 ---
+  // --- 충돌: 겹치는 이전 제출은 병합 시도 때 충돌을 확인하고 STALE("다시 제출 필요")이 된다 ---
   await leader.getByRole("link", { name: /프로젝트로 돌아가기/ }).click();
   await leader.waitForURL(/\/project\/[0-9a-f]{24}$/);
   await openSubmission(leader, /내 제안/, "문장 부호 추가");
+  await leader.getByRole("button", { name: "병합하기" }).click();
+  await leader.getByRole("dialog").getByRole("button", { name: /병합하기/ }).click();
   await expect(leader.getByRole("button", { name: "병합하기" })).toHaveCount(0);
   await expect(leader.getByText(/다른 변경이 먼저 병합돼서/)).toBeVisible();
   await shot(leader, testInfo, "15-stale");

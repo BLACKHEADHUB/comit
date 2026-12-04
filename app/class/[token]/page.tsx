@@ -5,6 +5,7 @@ import { findClassroomByToken } from "@/lib/classroomAuth";
 import type { ClassTeamSummary } from "@/lib/classroomDashboard";
 import { teamTotals } from "@/lib/contribution";
 import { loadClassContributions } from "@/lib/contributionData";
+import { LANGUAGES } from "@/lib/draft";
 import { Project } from "@/models/Project";
 
 // 강사용 화면은 검색엔진에 노출되지 않게 한다
@@ -15,6 +16,7 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
   const { token } = await params;
   const classroom = await findClassroomByToken(token);
   if (!classroom) notFound();
+  const starterLanguage = LANGUAGES.find((language) => language.value === classroom.starterLanguage)?.value ?? "plaintext";
 
   // 이 수업에 연결된 프로젝트만 조회한다 (멀티테넌시 격리)
   const projects = await Project.find({ classroomId: classroom._id })
@@ -76,6 +78,7 @@ export default async function ClassPage({ params }: PageProps<"/class/[token]">)
       initialJoinCode={classroom.joinCode}
       initialAssignmentPrompt={classroom.assignmentPrompt ?? ""}
       initialStarterCode={classroom.starterCode ?? ""}
+      initialStarterLanguage={starterLanguage}
       initialTeams={teams}
       maxProjects={MAX_PROJECTS_PER_CLASS}
     />

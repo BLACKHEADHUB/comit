@@ -14,7 +14,7 @@ const sub = (author: string, status: ContributionSubmission["status"], before: s
   author, status, beforeCode: before, afterCode: after, createdAt: daysAgo(ago),
 });
 const comment = (author: string, submissionAuthor: string, extra: Partial<ContributionComment> = {}): ContributionComment => ({
-  author, submissionAuthor, isReply: false, tag: "LIKE", createdAt: daysAgo(1), ...extra,
+  author, submissionAuthor, isReply: false, tag: "LIKE", content: "좋은 지적이에요.", createdAt: daysAgo(1), ...extra,
 });
 
 describe("weekIndex", () => {
@@ -70,6 +70,16 @@ describe("buildContribution", () => {
     expect(by["민수"]).toMatchObject({ reviews: 3, questions: 1, bugsFound: 1, bugsResolved: 1, replies: 0 });
     expect(by["지수"]).toMatchObject({ reviews: 0, replies: 1, staleCount: 1 });
     expect(by["민수"].weekly[7]).toBe(4); // 활동 자체는 모두 이번 주 칸에 들어간다
+  });
+
+  it("내용이 비어 있는 좋아요는 리뷰 횟수에 포함하지 않는다", () => {
+    const rows = buildContribution(
+      members,
+      [sub("지수", "PENDING", "a\n", "b\n")],
+      [comment("민수", "지수", { tag: "LIKE", content: "   " })],
+      now
+    );
+    expect(rows.find((r) => r.nickname === "민수")?.reviews).toBe(0);
   });
 
   it("나간 팀원의 기록은 맨 아래에 LEFT로 남는다", () => {

@@ -49,9 +49,25 @@ test("실행·Git 내보내기·접속 중·리뷰 코칭·수업 모드", async
   expect(zip.text).toContain("comit-project/main.js");
 
   // --- 팀원 합류 → 팀장 화면에 "접속 중" ---
+  // 병합 확인 화면에서 프로젝트 작업 공간으로 돌아와 언어 설정을 바꾼다.
+  await leader.goto(projectUrl);
+  await leader.locator(".monaco-editor").first().waitFor();
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
   await joinProject(member, inviteUrl, "지수");
+  const leaderLanguage = leader.getByLabel("언어");
+  await leaderLanguage.selectOption("python");
+  // 언어 저장 액션이 완료된 뒤 다른 멤버의 즉시 갱신을 확인한다.
+  await expect(leaderLanguage).toHaveValue("python");
+  await expect(leaderLanguage).toBeEnabled();
+  await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(member.getByLabel("언어")).toHaveValue("python");
+  const memberLanguage = member.getByLabel("언어");
+  await memberLanguage.selectOption("html");
+  await expect(memberLanguage).toHaveValue("html");
+  await expect(memberLanguage).toBeEnabled();
+  await leader.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(leader.getByLabel("언어")).toHaveValue("html");
   await setEditorCode(member, "let total = 0;\nconsole.log(total + 1);\n");
   await comit(member, "1 더하기");
 

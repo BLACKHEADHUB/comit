@@ -19,6 +19,7 @@ import {
   type ClassSort,
   type ClassTeamSummary,
 } from "@/lib/classroomDashboard";
+import { LANGUAGES, type Language } from "@/lib/draft";
 import { copyText, showForManualCopy } from "@/lib/clipboard";
 import { formatTime } from "@/lib/tags";
 import { STALE_HINT, STATUS_META, badge, btnGhost, btnPrimary, btnSecondary, card, inputClass, noticeError, noticeOk } from "@/lib/ui";
@@ -41,6 +42,7 @@ export default function ClassDashboard({
   initialJoinCode,
   initialAssignmentPrompt,
   initialStarterCode,
+  initialStarterLanguage,
   initialTeams,
   maxProjects,
 }: {
@@ -50,6 +52,7 @@ export default function ClassDashboard({
   initialJoinCode: string;
   initialAssignmentPrompt: string;
   initialStarterCode: string;
+  initialStarterLanguage: Language;
   initialTeams: ClassTeamSummary[];
   maxProjects: number;
 }) {
@@ -59,6 +62,7 @@ export default function ClassDashboard({
   const [joinCode, setJoinCode] = useState(initialJoinCode);
   const [assignmentPrompt, setAssignmentPrompt] = useState(initialAssignmentPrompt);
   const [starterCode, setStarterCode] = useState(initialStarterCode);
+  const [starterLanguage, setStarterLanguage] = useState(initialStarterLanguage);
   const [teams, setTeams] = useState(initialTeams);
 
   const [query, setQuery] = useState("");
@@ -77,6 +81,7 @@ export default function ClassDashboard({
   const [draftInstructor, setDraftInstructor] = useState(initialInstructor);
   const [draftPrompt, setDraftPrompt] = useState(initialAssignmentPrompt);
   const [draftStarter, setDraftStarter] = useState(initialStarterCode);
+  const [draftStarterLanguage, setDraftStarterLanguage] = useState(initialStarterLanguage);
   const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -109,7 +114,7 @@ export default function ClassDashboard({
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
-      const res = await updateClassroom(token, draftTitle, draftInstructor, draftPrompt, draftStarter);
+      const res = await updateClassroom(token, draftTitle, draftInstructor, draftPrompt, draftStarter, draftStarterLanguage);
       if (res.error) {
         setFeedback({ type: "error", text: res.error });
         return;
@@ -118,6 +123,7 @@ export default function ClassDashboard({
       setInstructorName(res.instructorName ?? draftInstructor);
       setAssignmentPrompt(res.assignmentPrompt ?? draftPrompt);
       setStarterCode(res.starterCode ?? draftStarter);
+      setStarterLanguage(res.starterLanguage ?? draftStarterLanguage);
       setEditing(false);
       setFeedback({ type: "ok", text: "수업 정보와 과제 설정을 저장했어요." });
     });
@@ -214,6 +220,7 @@ export default function ClassDashboard({
               setDraftInstructor(instructorName);
               setDraftPrompt(assignmentPrompt);
               setDraftStarter(starterCode);
+              setDraftStarterLanguage(starterLanguage);
               setEditing((v) => !v);
             }}
           >
@@ -289,7 +296,7 @@ export default function ClassDashboard({
             </button>
           </div>
           <p className="text-[11px] text-muted">
-            등록된 시작 코드가 있으면 모든 팀에 자동으로 채워지며, 각 팀에 첫 번째로 입장하는 학생이 자동으로 팀장이 돼요.
+            등록된 시작 언어와 코드를 모든 팀에 적용해요. 각 팀에 첫 번째로 입장하는 학생이 자동으로 팀장이 돼요.
           </p>
         </form>
       )}
@@ -352,6 +359,21 @@ export default function ClassDashboard({
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-medium">
+            시작 언어
+            <select
+              value={draftStarterLanguage}
+              onChange={(e) => setDraftStarterLanguage(e.target.value as Language)}
+              className={inputClass}
+            >
+              {LANGUAGES.map((language) => (
+                <option key={language.value} value={language.value}>{language.label}</option>
+              ))}
+            </select>
+            <span className="text-[11px] font-normal text-muted">
+              새로 연결하거나 일괄 생성하는 빈 팀에 적용돼요. 이미 작업 중인 팀 설정은 바꾸지 않아요.
+            </span>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium">
             시작 코드 (Starter Code, 선택)
             <textarea
               value={draftStarter}
@@ -373,13 +395,18 @@ export default function ClassDashboard({
         </form>
       )}
 
-      {(assignmentPrompt || starterCode) && !editing && (
+      {(assignmentPrompt || starterCode || starterLanguage !== "plaintext") && !editing && (
         <section className={`${card} flex flex-col gap-1.5 px-4 py-3 text-xs`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">📋 등록된 과제 설정</span>
             {starterCode && (
               <span className={`${badge} bg-accent-soft text-accent-ink`}>
                 시작 코드 {starterCode.split("\n").length}줄 설정됨
+              </span>
+            )}
+            {starterLanguage !== "plaintext" && (
+              <span className={`${badge} bg-accent-soft text-accent-ink`}>
+                시작 언어: {LANGUAGES.find((language) => language.value === starterLanguage)?.label ?? "일반 텍스트"}
               </span>
             )}
           </div>

@@ -16,10 +16,11 @@ import { orderMembers } from "@/lib/members";
 import { listSubmissions } from "@/lib/submissions";
 import { daysUntilExpiry, shouldWarnExpiry } from "@/lib/retention";
 import { codeVersion } from "@/lib/version";
+import type { Language } from "@/lib/draft";
 import { onlineNicknames } from "@/lib/presence";
 import { touchPresence } from "@/lib/presenceServer";
 
-// Vercel에서 [Comit하기](Server Action)가 AI 분석을 기다리는 동안 함수가 끊기지 않도록 최대 실행 시간을 늘린다
+// 별도 AI 분석 재요청은 외부 모델 응답을 기다릴 수 있어 실행 시간을 여유 있게 둔다.
 export const maxDuration = 30;
 
 // 프로젝트 메인 화면: 제출 목록 + 에디터
@@ -100,6 +101,7 @@ export default async function ProjectPage({ params }: PageProps<"/project/[id]">
       {newRecoveryCode && <RecoveryNotice projectId={id} code={newRecoveryCode} />}
       <ProjectWorkspace
         projectId={id} myNickname={me.nickname} initialCode={project.mainCode} initialVersion={codeVersion(project.mainCode)} initialSubmissions={submissions}
+        initialLanguage={(project.language ?? "plaintext") as Language}
         initialMemberCount={project.members.length}
         initialOnline={initialOnline}
         inviteUrl={inviteUrl}

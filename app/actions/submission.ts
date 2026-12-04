@@ -3,11 +3,11 @@
 import mongoose, { isValidObjectId } from "mongoose";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { FALLBACK_SUMMARY, SKIPPED_SUMMARY } from "@/lib/aiReport";
+import { SKIPPED_SUMMARY } from "@/lib/aiReport";
 import { touchProject } from "@/lib/projectActivity";
 import { findMember } from "@/lib/auth";
 import { initialStatusFor } from "@/lib/changes";
-import type { AIReport } from "@/lib/ai";
+import { resolveMerge, threeWayMerge } from "@/lib/rebase";
 import { canDeleteSubmission, revertReport, revertTitle } from "@/lib/ownership";
 import { findRevertTarget } from "@/lib/revert";
 import { Comment } from "@/models/Comment";
@@ -18,13 +18,11 @@ import { BAD_REQUEST_MESSAGE, NOT_MEMBER_MESSAGE, RETRY_MESSAGE, STALE_ON_SUBMIT
 
 // [Comit하기]: 에디터를 열었을 때의 원본을 beforeCode로 고정해 Submission을 만든다
 // baseCode: 에디터가 처음 받은 원본. 그 사이 원본이 바뀌었다면 이 코드는 옛 원본 기준이라, 병합하지 못하게 "다시 제출 필요"로 올린다
-// requestAi: 기본값 false (비용 절감을 위해 사용자가 선택했을 때만 제출 시 AI 분석을 실행한다)
 export async function createSubmission(
   projectId: string,
   title: string,
   afterCode: string,
-  baseCode: string,
-  requestAi = false
+  baseCode: string
 ): Promise<SubmissionResult> {
   if (!isValidObjectId(projectId)) return { error: BAD_REQUEST_MESSAGE };
 
@@ -85,6 +83,8 @@ export async function createSubmission(
         beforeCode: parsed.data.baseCode,
         afterCode: parsed.data.afterCode,
         status: initialStatusFor(parsed.data.baseCode, currentProject.mainCode),
+        // AI는 제출 저장 요청과 분리한다. 분석 요청이 느리거나 실패해도 제출 자체는 완결된 상태로 남는다.
+        aiReport: { summary: [...SKIPPED_SUMMARY], warning: "", concept: "" },
       }], { session });
 
       return { submission: created, status: created.status as "PENDING" | "STALE" };
@@ -92,16 +92,8 @@ export async function createSubmission(
 
     await touchProject(project._id); // 마지막 활동 기록 (정리 대상에서 제외되는 기준)
 
-    // 기본값은 AI 호출 없이 저장(비용 절감). 사용자가 요청했을 때만 분석을 실행한다
-    stage = "AI 분석";
-    const { aiReport, notice } = requestAi
-      ? await analyzeForSubmission(String(project._id), me.nickname, parsed.data.baseCode, parsed.data.afterCode)
-      : { aiReport: { summary: [...SKIPPED_SUMMARY], warning: "", concept: "" }, notice: undefined };
-    stage = "분석 결과 저장";
-    await Submission.updateOne({ _id: submission._id, projectId: project._id }, { aiReport });
-
     return {
-      notice: status === "STALE" ? [STALE_ON_SUBMIT_MESSAGE, notice].filter(Boolean).join(" ") : notice,
+      notice: status === "STALE" ? STALE_ON_SUBMIT_MESSAGE : undefined,
       submission: {
         id: String(submission._id),
         title: submission.title,
@@ -111,7 +103,7 @@ export async function createSubmission(
         // 방금 만든 제출이라 댓글은 아직 없다
         commentCount: 0,
         bugCount: 0,
-        hasWarning: Boolean(aiReport.warning),
+        hasWarning: false,
         totalComments: 0,
       },
     };
@@ -129,38 +121,7 @@ export async function createSubmission(
   }
 }
 
-// AI 분석(캐시 확인 → 요청 한도 확인 → Gemini 호출). 어떤 이유로 실패해도 예외를 던지지 않고 기본 리포트를 돌려준다.
-// AI/Redis 모듈은 여기서 불러온다: 이 모듈들을 못 불러오는 환경이어도 제출 자체는 막히지 않게 하기 위해서다
-async function analyzeForSubmission(
-  projectId: string,
-  nickname: string,
-  beforeCode: string,
-  afterCode: string
-): Promise<{ aiReport: AIReport; notice?: string }> {
-  try {
-    const { analyzeSubmission, buildDiff, FALLBACK_REPORT, RATE_LIMIT_MESSAGE, RATE_LIMITED_REPORT } = await import("@/lib/ai");
-    const { allowAiCall, cacheKeyForDiff, getCachedReport, setCachedReport } = await import("@/lib/redis");
-
-    const cacheKey = cacheKeyForDiff(buildDiff(beforeCode, afterCode));
-    const cached = await getCachedReport(cacheKey); // 같은 diff는 24시간 동안 캐시 결과를 재사용
-    if (cached) return { aiReport: cached };
-
-    if (!(await allowAiCall(projectId, nickname))) {
-      // 한도 초과: 제출은 만들되 AI 분석은 생략
-      return { aiReport: RATE_LIMITED_REPORT, notice: RATE_LIMIT_MESSAGE };
-    }
-    const aiReport = await analyzeSubmission(beforeCode, afterCode);
-    // 성공한 결과만 캐싱한다. 실패(fallback)를 캐싱하면 같은 코드가 계속 분석 없이 저장되기 때문
-    if (aiReport !== FALLBACK_REPORT) await setCachedReport(cacheKey, aiReport);
-    return { aiReport };
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "UnknownError";
-    console.error(`[제출] AI 분석 단계 예외: ${name}: ${error instanceof Error ? error.message.slice(0, 300) : "unknown"}`);
-    return { aiReport: { summary: [...FALLBACK_SUMMARY], warning: "", concept: "" } };
-  }
-}
-
-// 병합: 제출 당시 mainCode(beforeCode)가 그대로일 때만 mainCode를 덮어쓴다 (조건부 원자적 업데이트)
+// 병합: 제출 당시 원본과 최신 원본의 차이를 3-way 비교한다. 겹치지 않은 변경은 함께 반영한다.
 export async function mergeSubmission(projectId: string, submissionId: string): Promise<MergeResult> {
   if (!isValidObjectId(projectId) || !isValidObjectId(submissionId)) {
     return { error: BAD_REQUEST_MESSAGE };
@@ -182,33 +143,32 @@ export async function mergeSubmission(projectId: string, submissionId: string): 
   // 트랜잭션 안에서 mainCode 갱신과 status 변경을 함께 처리한다 (중간에 끊기면 둘 다 취소 → 불일치 없음)
   // 동시에 두 요청이 오면 늦은 쪽은 write conflict로 자동 재시도되고, 재시도 때는 mainCode가 바뀌어 있어 STALE이 된다
   const outcome = await mongoose.connection.transaction(async (session) => {
-    // 핵심: mainCode가 beforeCode와 같을 때만 덮어쓴다. 그 사이 다른 병합이 있었다면 null
-    const merged = await Project.findOneAndUpdate(
-      { _id: project._id, mainCode: submission.beforeCode },
-      { mainCode: submission.afterCode },
-      { session }
-    );
+    const currentProject = await Project.findById(project._id).select("mainCode").session(session).lean();
+    if (!currentProject) throw new SubmissionProjectGoneError();
 
-    // 상태 변경은 PENDING일 때만: 같은 제출이 이미 처리됐다면 아무것도 바뀌지 않는다
+    const merge = threeWayMerge(submission.beforeCode, submission.afterCode, currentProject.mainCode);
+    const canMerge = merge.conflicts === 0;
+    if (canMerge) {
+      // 프로젝트 원본을 트랜잭션 안에서 갱신해 동시 병합이 서로를 덮어쓰지 않게 한다.
+      const updatedProject = await Project.findOneAndUpdate(
+        { _id: project._id },
+        { mainCode: resolveMerge(merge) },
+        { session }
+      );
+      if (!updatedProject) throw new SubmissionProjectGoneError();
+    }
+
+    // 상태 변경은 PENDING일 때만: 같은 제출이 이미 처리됐다면 원본 변경도 함께 롤백한다.
     const updated = await Submission.updateOne(
       { _id: submission._id, projectId: project._id, status: "PENDING" },
-      merged ? { status: "MERGED", mergedAt: new Date() } : { status: "STALE" },
+      canMerge ? { status: "MERGED", mergedAt: new Date() } : { status: "STALE" },
       { session }
     );
     if (updated.modifiedCount === 0) {
       // 이미 다른 요청이 처리한 제출 → 방금 한 mainCode 변경도 취소(롤백)
       throw new AlreadyHandledError();
     }
-    // 병합이 성공하면 원본이 바뀌었으니, 옛 원본 기준의 다른 대기 제출도 바로 "다시 제출 필요"로 바꾼다
-    // (안 그러면 목록에 PENDING으로 남아 있다가 병합 버튼을 눌러야만 STALE이 된다)
-    if (merged) {
-      await Submission.updateMany(
-        { projectId: project._id, status: "PENDING", beforeCode: { $ne: submission.afterCode } },
-        { status: "STALE" },
-        { session }
-      );
-    }
-    return merged ? ("MERGED" as const) : ("STALE" as const);
+    return canMerge ? ("MERGED" as const) : ("STALE" as const);
   }).catch(async (error) => {
     if (!(error instanceof AlreadyHandledError)) throw error;
     return null;

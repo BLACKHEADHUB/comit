@@ -2,8 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { OnMount } from "@monaco-editor/react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { retryAiReport } from "@/app/actions/ai";
+import { updateProjectLanguage } from "@/app/actions/project";
 import { createSubmission } from "@/app/actions/submission";
 import CodeRunner from "@/components/CodeRunner";
 import ConnectionNotice from "@/components/ConnectionNotice";
@@ -116,6 +119,7 @@ type Props = {
   myNickname: string; // "내 제안 / 리뷰할 것"을 나누는 기준
   initialCode: string;
   initialVersion: string; // 이 화면이 받은 원본(mainCode)의 버전. 폴링으로 받은 버전과 다르면 원본이 바뀐 것
+  initialLanguage: Language;
   initialSubmissions: SubmissionItem[];
   initialMemberCount: number;
   initialOnline: string[]; // 처음 화면을 그릴 때 접속 중이던 팀원
@@ -131,6 +135,7 @@ export default function ProjectWorkspace({
   myNickname,
   initialCode,
   initialVersion,
+  initialLanguage,
   initialSubmissions,
   initialMemberCount,
   initialOnline,
@@ -140,6 +145,7 @@ export default function ProjectWorkspace({
   instructorFeedback = "",
   instructorFeedbackAt = null,
 }: Props) {
+  const router = useRouter();
   // 사용자가 [내 코드에 바로 합치기]를 실행하면 서버 새로고침 없이도 기준 원본과 버전을 최신으로 갱신한다
   const [baseCode, setBaseCode] = useState(initialCode);
   const [baseVersion, setBaseVersion] = useState(initialVersion);
@@ -174,8 +180,9 @@ export default function ProjectWorkspace({
   // 방금 Comit한 코드 (에디터의 코드가 이것과 같으면 "이미 보낸 코드"로 보고 또 Comit하라고 하지 않는다)
   const [submitted, setSubmitted] = useState(() => (typeof window === "undefined" ? null : readSubmitted(projectId)));
   const [confirmReset, setConfirmReset] = useState(false); // "원본으로 되돌리기" 확인 단계
-  // 언어 선택은 탭에 저장해 상세 페이지에 다녀와도 유지한다 (서버 렌더에서는 일반 텍스트)
+  // 프로젝트 공통 언어는 DB의 초기값으로 세션 캐시를 동기화하고, 폴링으로 팀원 변경을 반영한다
   const language = useSyncExternalStore(subscribeLanguage, () => readLanguage(projectId), () => "plaintext" as Language);
+  const [languageSaving, setLanguageSaving] = useState(false);
   const [submissions, setSubmissions] = useState(initialSubmissions);
   // 자동 갱신으로 새 활동(새 제출, 새 댓글)이 생긴 제출 id. 카드와 탭에 작은 점으로 표시한다
   const [unseen, setUnseen] = useState<ReadonlySet<string>>(new Set());
@@ -235,12 +242,17 @@ export default function ProjectWorkspace({
   }, [initialOnline]);
 
   useEffect(() => {
+    writeLanguage(projectId, initialLanguage);
+  }, [projectId, initialLanguage]);
+
+  useEffect(() => {
     return startPolling(async () => {
       const res = await fetch(`/api/project/${projectId}/submissions`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status)); // 실패로 세어 "연결이 불안정해요"를 띄운다
       const data = (await res.json()) as {
         submissions: SubmissionItem[];
         mainVersion: string;
+        language?: Language;
         memberCount: number;
         online?: string[];
         instructorFeedback?: string;
@@ -251,6 +263,7 @@ export default function ProjectWorkspace({
       if (typeof data.instructorFeedback === "string") setLiveFeedback(data.instructorFeedback);
       if (data.instructorFeedbackAt !== undefined) setLiveFeedbackAt(data.instructorFeedbackAt ?? null);
       setLatestVersion(data.mainVersion); // 원본이 바뀌었는지 알림용 (에디터의 코드는 건드리지 않는다)
+      if (data.language && LANGUAGES.some((item) => item.value === data.language)) writeLanguage(projectId, data.language);
       const fresh = newActivityIds(latestSubmissions.current, data.submissions, myNickname);
       if (fresh.length > 0) setUnseen((prev) => new Set([...prev, ...fresh]));
       setSubmissions((prev) => keepIfSame(prev, mergeById(prev, data.submissions).sort(byCreatedDesc))); // 바뀐 게 없으면 다시 그리지 않는다
@@ -381,6 +394,22 @@ export default function ProjectWorkspace({
   // 브라우저 저장소 값이라 hydration이 끝난 뒤에만 반영한다
   const alreadySubmitted = hydrated && hasChanges && submitted?.code === code;
 
+  async function handleLanguageChange(nextLanguage: Language) {
+    setLanguageSaving(true);
+    try {
+      const result = await updateProjectLanguage(projectId, nextLanguage);
+      if (result.error) {
+        setNotice(result.error);
+      } else {
+        writeLanguage(projectId, nextLanguage);
+      }
+    } catch {
+      setNotice("언어 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+    } finally {
+      setLanguageSaving(false);
+    }
+  }
+
   // 에디터 단축키(Ctrl/⌘+Enter)는 처음 한 번만 등록되므로, 항상 "지금 상태"를 보도록 ref에 최신 함수를 담아 둔다
   const openComitRef = useRef(() => {});
   useEffect(() => {
@@ -392,11 +421,12 @@ export default function ProjectWorkspace({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const analyzeAfterSave = withAi;
     setPending(true);
     setError("");
     let result;
     try {
-      result = await createSubmission(projectId, title, code, baseCode, withAi);
+      result = await createSubmission(projectId, title, code, baseCode);
     } catch {
       result = { error: RETRY_MESSAGE }; // 네트워크 오류 등: 모달을 유지해 바로 다시 시도할 수 있게 한다
     } finally {
@@ -415,8 +445,18 @@ export default function ProjectWorkspace({
     selectTab("MINE");
     setTitle("");
     setWithAi(false);
-    setNotice(result.notice || "제출을 올렸어요! (실제 Git: git commit && git push)");
+    setNotice(result.notice || `제출을 저장했어요!${analyzeAfterSave ? " AI 분석은 별도 요청으로 진행해요." : ""} (실제 Git: git commit && git push)`);
     setModalOpen(false);
+
+    // 제출 저장은 이미 완료됐으므로, 느린 AI 요청은 별도 서버 액션으로 처리한다.
+    // 이 요청이 시간 초과되어도 제출 성공 상태와 목록에는 영향을 주지 않는다.
+    if (analyzeAfterSave) {
+      void retryAiReport(projectId, result.submission.id)
+        .then((analysis) => {
+          if (!analysis.error) router.refresh();
+        })
+        .catch(() => {});
+    }
   }
 
   return (
@@ -734,7 +774,8 @@ export default function ProjectWorkspace({
               언어
               <select
                 value={language}
-                onChange={(e) => writeLanguage(projectId, e.target.value as Language)}
+                onChange={(e) => void handleLanguageChange(e.target.value as Language)}
+                disabled={languageSaving}
                 className="rounded-lg border border-line-strong bg-background px-2 py-1 text-xs text-foreground"
               >
                 {LANGUAGES.map((l) => (
@@ -1034,7 +1075,7 @@ export default function ProjectWorkspace({
                 {pending && <span className="size-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
                 {/* key를 바꿔 글자를 통째로 교체한다: 브라우저 번역 기능이 남긴 옛 글자가 겹쳐 보이는 것을 막는다 */}
                 <span key={pending ? "pending" : error ? "retry" : "idle"}>
-                  {pending ? (withAi ? "AI가 읽는 중..." : "제출하는 중...") : error ? "다시 시도" : "제출하기"}
+                  {pending ? "제출 저장 중..." : error ? "다시 시도" : "제출하기"}
                 </span>
               </button>
             </div>

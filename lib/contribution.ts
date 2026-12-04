@@ -15,6 +15,7 @@ export type ContributionComment = {
   author: string;
   submissionAuthor: string; // 댓글이 달린 제출을 올린 사람 (자기 제출에 단 댓글은 리뷰로 세지 않는다)
   isReply: boolean;
+  content?: string | null;
   tag?: string | null;
   resolved?: boolean;
   createdAt: Date;
@@ -97,7 +98,7 @@ export function buildContribution(
     const row = rowOf(c.author);
     if (c.isReply) row.replies += 1;
     else if (c.author !== c.submissionAuthor) {
-      row.reviews += 1;
+      if (c.content?.trim()) row.reviews += 1;
       if (c.tag === "QUESTION") row.questions += 1;
       if (c.tag === "BUG") {
         row.bugsFound += 1;
