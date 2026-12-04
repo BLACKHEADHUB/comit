@@ -10,6 +10,7 @@ import { findClassroomByToken, findClassProject } from "@/lib/classroomAuth";
 import type { ClassTeamSummary } from "@/lib/classroomDashboard";
 import { connectDB } from "@/lib/db";
 import { buildInviteUrl } from "@/lib/invite";
+import { LANGUAGES, type Language } from "@/lib/draft";
 import { BAD_REQUEST_MESSAGE, NOT_MEMBER_MESSAGE, RETRY_MESSAGE } from "@/lib/ui";
 import { MAX_CODE_CHARS } from "@/lib/validation";
 import { Classroom } from "@/models/Classroom";
@@ -23,6 +24,7 @@ const createClassSchema = z.object({
 const updateClassSchema = createClassSchema.extend({
   assignmentPrompt: z.string().trim().max(500, "과제 안내는 500자 이하로 입력해주세요.").default(""),
   starterCode: z.string().max(MAX_CODE_CHARS, "시작 코드는 3만 자 이하로 입력해주세요.").default(""),
+  starterLanguage: z.enum(["plaintext", "javascript", "python", "html"]).default("plaintext"),
 });
 
 export type CreateClassState = { error?: string; ownerUrl?: string; joinCode?: string };
@@ -85,7 +87,7 @@ export async function linkProjectToClass(projectId: string, rawCode: string): Pr
     if (!joinCode) return { error: "반 코드 모양이 달라요. 예) K7P2-XQ9M" };
 
     const classroom = await Classroom.findOne({ joinCode })
-      .select({ title: 1, instructorName: 1, assignmentPrompt: 1, starterCode: 1 })
+      .select({ title: 1, instructorName: 1, assignmentPrompt: 1, starterCode: 1, starterLanguage: 1 })
       .lean();
     if (!classroom) return { error: "이 반 코드로 된 수업을 찾지 못했어요. 강사님께 다시 확인해주세요." };
     const linked = await Project.countDocuments({ classroomId: classroom._id });
@@ -93,10 +95,15 @@ export async function linkProjectToClass(projectId: string, rawCode: string): Pr
 
     // 빈 프로젝트가 처음 수업에 연결될 때만 시작 코드를 채워준다 (이미 작성한 코드는 덮어쓰지 않는다)
     const starterCode = classroom.starterCode ?? "";
+    const starterLanguage = LANGUAGES.find((item) => item.value === classroom.starterLanguage)?.value ?? "plaintext";
     const applyStarter = starterCode.length > 0 && !(found.project.mainCode ?? "").trim();
+    const applyClassLanguage = !(found.project.mainCode ?? "").trim();
+    const set: Record<string, unknown> = { classroomId: classroom._id };
+    if (applyClassLanguage) set.language = starterLanguage;
+    if (applyStarter) set.mainCode = starterCode;
     await Project.updateOne(
       { _id: found.project._id },
-      { $set: applyStarter ? { classroomId: classroom._id, mainCode: starterCode } : { classroomId: classroom._id } }
+      { $set: set }
     );
     return {
       ok: true,
@@ -131,9 +138,10 @@ export async function updateClassroom(
   title: string,
   instructorName: string,
   assignmentPrompt = "",
-  starterCode = ""
-): Promise<{ error?: string; ok?: boolean; title?: string; instructorName?: string; assignmentPrompt?: string; starterCode?: string }> {
-  const parsed = updateClassSchema.safeParse({ title, instructorName, assignmentPrompt, starterCode });
+  starterCode = "",
+  starterLanguage: Language = "plaintext"
+): Promise<{ error?: string; ok?: boolean; title?: string; instructorName?: string; assignmentPrompt?: string; starterCode?: string; starterLanguage?: Language }> {
+  const parsed = updateClassSchema.safeParse({ title, instructorName, assignmentPrompt, starterCode, starterLanguage });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   try {
@@ -148,6 +156,7 @@ export async function updateClassroom(
           instructorName: parsed.data.instructorName,
           assignmentPrompt: parsed.data.assignmentPrompt,
           starterCode: parsed.data.starterCode,
+          starterLanguage: parsed.data.starterLanguage,
         },
       }
     );
@@ -158,6 +167,7 @@ export async function updateClassroom(
       instructorName: parsed.data.instructorName,
       assignmentPrompt: parsed.data.assignmentPrompt,
       starterCode: parsed.data.starterCode,
+      starterLanguage: parsed.data.starterLanguage,
     };
   } catch (error) {
     console.error("[class] 정보 수정 실패", error instanceof Error ? error.name : "unknown");
@@ -275,11 +285,13 @@ export async function createClassTeams(
     }
 
     const starterCode = classroom.starterCode ?? "";
+    const starterLanguage = LANGUAGES.find((item) => item.value === classroom.starterLanguage)?.value ?? "plaintext";
     const labelPrefix = parsed.data.prefix ? `${parsed.data.prefix} ` : "";
     const docs = Array.from({ length: parsed.data.count }, (_, idx) => ({
       title: `${labelPrefix}${existing + idx + 1}조`,
       members: [],
       mainCode: starterCode,
+      language: starterLanguage,
       inviteToken: randomBytes(16).toString("base64url"),
       classroomId: classroom._id,
     }));
