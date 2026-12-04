@@ -49,6 +49,9 @@ test("실행·Git 내보내기·접속 중·리뷰 코칭·수업 모드", async
   expect(zip.text).toContain("comit-project/main.js");
 
   // --- 팀원 합류 → 팀장 화면에 "접속 중" ---
+  // 병합 확인 화면에서 프로젝트 작업 공간으로 돌아와 언어 설정을 바꾼다.
+  await leader.goto(projectUrl);
+  await leader.locator(".monaco-editor").first().waitFor();
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
   await joinProject(member, inviteUrl, "지수");
