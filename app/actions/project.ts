@@ -17,6 +17,7 @@ import { findMember } from "@/lib/auth";
 import { deleteMemberCookie } from "@/lib/session";
 import { NOT_MEMBER_MESSAGE } from "@/lib/ui";
 import { LANGUAGES, type Language } from "@/lib/draft";
+import { getProjectTemplate } from "@/lib/projectTemplates";
 
 // 프로젝트 생성: 생성자는 LEADER로 저장
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -24,6 +25,7 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
     title: formData.get("title"),
     description: formData.get("description") ?? "",
     nickname: formData.get("nickname"),
+    template: formData.get("template") ?? "blank",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
@@ -42,11 +44,14 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
   const inviteToken = randomBytes(16).toString("base64url");
   // 복구 코드: 원문은 이 응답으로 한 번만 보여주고, DB에는 해시만 둔다
   const recoveryCode = generateRecoveryCode();
+  const template = getProjectTemplate(parsed.data.template);
   const project = await Project.create({
     title: parsed.data.title || `${parsed.data.nickname}의 프로젝트`,
     description: parsed.data.description,
     members: [{ nickname: parsed.data.nickname, role: "LEADER", recoveryHash: hashRecoveryCode(recoveryCode) }],
-    mainCode: "", // 프로젝트는 항상 빈 코드에서 시작한다
+    mainCode: template.code,
+    language: template.language,
+    starterPrompt: template.prompt,
     inviteToken,
   });
 

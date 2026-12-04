@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isProjectTemplateId } from "@/lib/projectTemplates";
 
 // 사용자 입력은 항상 길이 제한 + 검증 (코드는 실행하지 않고 텍스트로만 다룬다)
 export const nicknameSchema = z
@@ -12,7 +13,7 @@ export const createProjectSchema = z.object({
   title: z.string().trim().max(50, "이름은 50자 이하로 입력해주세요."),
   description: z.string().trim().max(200, "설명은 200자 이하로 입력해주세요."),
   nickname: nicknameSchema,
-  // 시작 코드 템플릿 id (없거나 모르는 값이면 서버에서 빈 코드로 처리)
+  template: z.string().default("blank").refine(isProjectTemplateId, "시작 템플릿을 확인해주세요."),
 });
 
 export const joinProjectSchema = z.object({
