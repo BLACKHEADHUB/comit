@@ -182,7 +182,7 @@ export default function CodeRunner({
             {isSide ? "비우기" : "결과 닫기"}
           </button>
         )}
-        {!isSide && <span className="ml-auto hidden sm:inline">내 브라우저 안의 격리된 공간에서만 실행돼요. 입력(input)은 아직 못 받아요.</span>}
+        {!isSide && <span className="ml-auto hidden sm:inline">격리된 공간에서 실행돼요. 지원 라이브러리는 import하면 자동으로 준비해요. 입력(input)은 아직 못 받아요.</span>}
       </div>
       {showPanel && (
         <pre

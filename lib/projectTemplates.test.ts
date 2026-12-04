@@ -14,6 +14,14 @@ describe("project starter templates", () => {
     expect(getProjectTemplate("blank")).toMatchObject({ language: "plaintext", code: "", prompt: "" });
   });
 
+  it("NumPy 템플릿은 지원 라이브러리를 import하고 학생 과제를 안내한다", () => {
+    expect(getProjectTemplate("python-numpy")).toMatchObject({
+      language: "python",
+      prompt: expect.stringContaining("평균"),
+      code: expect.stringContaining("import numpy as np"),
+    });
+  });
+
   it("알 수 없는 템플릿 ID는 입력 검증에서 거부하고 기본 선택 함수는 빈 프로젝트로 안전하게 돌아간다", () => {
     expect(isProjectTemplateId("unknown")).toBe(false);
     expect(getProjectTemplate("unknown").id).toBe("blank");

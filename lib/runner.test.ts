@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendOutput, cleanPythonError, inputHint, isRunnable, MAX_OUTPUT_LINES, runnerDocument, type OutputLine } from "@/lib/runner";
+import { appendOutput, cleanPythonError, inputHint, isRunnable, MAX_OUTPUT_LINES, runnerDocument, RUN_TIMEOUT_MS, type OutputLine } from "@/lib/runner";
 
 describe("isRunnable", () => {
   it("JavaScript와 Python만 실행할 수 있다", () => {
@@ -60,5 +60,13 @@ describe("runnerDocument", () => {
 
   it("Python은 Pyodide를 고정된 버전으로 불러온다", () => {
     expect(runnerDocument("python")).toMatch(/pyodide\/v\d+\.\d+\.\d+\/full\/pyodide\.js/);
+  });
+
+  it("Python 코드를 실행하기 전에 import한 Pyodide 패키지를 준비한다", () => {
+    const doc = runnerDocument("python");
+    expect(doc).toContain("py.loadPackagesFromImports(e.data.code");
+    expect(doc.indexOf("await py.loadPackagesFromImports")).toBeLessThan(doc.indexOf("await py.runPythonAsync"));
+    expect(doc).toContain("messageCallback");
+    expect(RUN_TIMEOUT_MS.python).toBe(60_000);
   });
 });

@@ -18,6 +18,14 @@ export const PROJECT_TEMPLATES = [
     code: 'def make_greeting(name):\n    return f"Hello, {name}!"\n\nprint(make_greeting("Comit"))\n',
   },
   {
+    id: "python-numpy",
+    name: "Python 배열 맛보기",
+    description: "NumPy 배열을 만들고 합계를 구해봐요. 필요한 라이브러리는 자동으로 준비돼요.",
+    language: "python",
+    prompt: "배열의 숫자를 바꾸고 합계를 다시 실행해 보세요. 팀원은 평균이나 가장 큰 값을 구하는 코드를 더해 리뷰해 주세요.",
+    code: 'import numpy as np\n\nvalues = np.array([1, 2, 3])\nprint(values.sum())\n',
+  },
+  {
     id: "javascript-greeting",
     name: "JavaScript 인사말",
     description: "함수를 고치고 팀원과 변경 사항을 리뷰해요.",
