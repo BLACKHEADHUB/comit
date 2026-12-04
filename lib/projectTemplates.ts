@@ -34,6 +34,14 @@ export const PROJECT_TEMPLATES = [
     code: 'function makeGreeting(name) {\n  return `Hello, ${name}!`;\n}\n\nconsole.log(makeGreeting("Comit"));\n',
   },
   {
+    id: "conflict-resolution",
+    name: "충돌 해결 실습",
+    description: "같은 줄을 다르게 고쳐 충돌을 만들고, 서로의 변경을 살려 합치는 연습이에요.",
+    language: "javascript",
+    prompt: "팀원을 초대하고 둘 다 같은 원본에서 시작해 첫 줄을 서로 다르게 고친 뒤 Comit하세요. 한 제출을 먼저 병합하고, 다른 제출의 [다시 제출 필요]에서 [내 코드에 바로 합치기]를 눌러 겹친 부분을 선택해요. '최신 원본 유지'와 '내 변경 쓰기'를 골라 결과를 비교하고, 합친 코드를 확인한 뒤 다시 Comit해 보세요.",
+    code: 'console.log("팀 프로젝트 시작");\n',
+  },
+  {
     id: "html-profile",
     name: "HTML 소개 카드",
     description: "제목과 소개 문장을 팀과 함께 다듬어요.",

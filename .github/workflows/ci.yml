@@ -26,7 +26,7 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run end-to-end tests
-        run: npm run e2e -- --skip-build --project=desktop-light --no-deps e2e/submission-concurrency.spec.ts e2e/flow.spec.ts e2e/rebase.spec.ts e2e/project-language.spec.ts e2e/class-starter-language.spec.ts e2e/python-packages.spec.ts
+        run: npm run e2e -- --skip-build --project=desktop-light --no-deps e2e/submission-concurrency.spec.ts e2e/flow.spec.ts e2e/rebase.spec.ts e2e/project-language.spec.ts e2e/class-starter-language.spec.ts e2e/launch.spec.ts e2e/python-packages.spec.ts
       - name: Upload E2E failure details
         if: failure()
         uses: actions/upload-artifact@v4
