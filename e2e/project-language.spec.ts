@@ -12,14 +12,14 @@ test("프로젝트 언어 설정을 저장하고 팀원 화면과 새로고침�
   await expect(leaderLanguage).toHaveValue("python");
   await expect(leaderLanguage).toBeEnabled();
 
-  await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await member.bringToFront();
   const memberLanguage = member.getByLabel("언어");
   await expect(memberLanguage).toHaveValue("python");
   await memberLanguage.selectOption("html");
   await expect(memberLanguage).toHaveValue("html");
   await expect(memberLanguage).toBeEnabled();
 
-  await leader.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await leader.bringToFront();
   await expect(leaderLanguage).toHaveValue("html");
 
   await member.reload();
