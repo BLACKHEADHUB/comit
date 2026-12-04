@@ -126,6 +126,7 @@ type Props = {
   inviteUrl: string | null; // 팀장에게만 전달된다 (혼자일 때 빈 상태에서 초대 버튼을 보여주는 용도)
   isLeader: boolean; // 팀장이면 첫 진입 안내를 팀장용(리뷰 → 병합 → 초대)으로 보여준다
   assignmentPrompt?: string; // 수업에 연결된 경우 강사가 등록한 과제 안내
+  starterPrompt?: string; // 프로젝트를 만들 때 고른 템플릿의 실습 안내
   instructorFeedback?: string; // 강사가 팀에 남긴 한마디 피드백
   instructorFeedbackAt?: string | null;
 };
@@ -142,6 +143,7 @@ export default function ProjectWorkspace({
   inviteUrl,
   isLeader,
   assignmentPrompt = "",
+  starterPrompt = "",
   instructorFeedback = "",
   instructorFeedbackAt = null,
 }: Props) {
@@ -282,6 +284,7 @@ export default function ProjectWorkspace({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [runnerSide, setRunnerSide] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [starterPromptOpen, setStarterPromptOpen] = useState(Boolean(starterPrompt));
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [seenFeedbackAt, setSeenFeedbackAt] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -744,6 +747,19 @@ export default function ProjectWorkspace({
                 📋 과제 안내
               </button>
             )}
+            {starterPrompt && (
+              <button
+                type="button"
+                onClick={() => setStarterPromptOpen((v) => !v)}
+                className={`rounded-lg border px-2 py-1 text-xs font-medium transition ${
+                  starterPromptOpen
+                    ? "border-accent bg-accent-soft text-accent-ink"
+                    : "border-line bg-background text-muted hover:text-foreground"
+                }`}
+              >
+                ✨ 시작 과제
+              </button>
+            )}
             {liveFeedback && (
               <button
                 type="button"
@@ -796,6 +812,17 @@ export default function ProjectWorkspace({
               </button>
             </div>
             <p className="mt-1 whitespace-pre-wrap text-muted">{assignmentPrompt}</p>
+          </div>
+        )}
+        {starterPrompt && starterPromptOpen && (
+          <div className="border-b border-line bg-accent-soft/40 px-4 py-2.5 text-xs leading-relaxed">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="font-semibold text-foreground">✨ 템플릿에서 해볼 일</strong>
+              <button type="button" onClick={() => setStarterPromptOpen(false)} className="text-muted hover:text-foreground">
+                닫기
+              </button>
+            </div>
+            <p className="mt-1 whitespace-pre-wrap text-muted">{starterPrompt}</p>
           </div>
         )}
         {liveFeedback && feedbackOpen && (

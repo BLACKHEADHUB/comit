@@ -5,11 +5,14 @@ import { useActionState, useState } from "react";
 import { createProject } from "@/app/actions/project";
 import RecoveryCodeCard from "@/components/RecoveryCodeCard";
 import { copyText, showForManualCopy } from "@/lib/clipboard";
+import { PROJECT_TEMPLATES, type ProjectTemplateId } from "@/lib/projectTemplates";
 import { btnPrimary, btnSecondary, inputClass, noticeError, noticeOk } from "@/lib/ui";
 
 export default function CreateProjectForm() {
   const [state, formAction, pending] = useActionState(createProject, {});
   const [copied, setCopied] = useState(false);
+  const [templateId, setTemplateId] = useState<ProjectTemplateId>("blank");
+  const selectedTemplate = PROJECT_TEMPLATES.find((template) => template.id === templateId)!;
 
   // 생성 성공: 초대 링크를 보여주고, 사용자가 확인한 뒤 프로젝트로 이동한다
   if (state.projectId && state.inviteUrl) {
@@ -57,6 +60,37 @@ export default function CreateProjectForm() {
         <span>프로젝트 이름 <span className="font-normal text-muted">(선택)</span></span>
         <input name="title" maxLength={50} placeholder="예) 우리 팀 프로젝트" className={inputClass} />
       </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">시작 템플릿 <span className="font-normal text-muted">(선택)</span></legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {PROJECT_TEMPLATES.map((template) => (
+            <label
+              key={template.id}
+              className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm transition ${
+                templateId === template.id ? "border-accent bg-accent-soft" : "border-line bg-background hover:border-line-strong"
+              }`}
+            >
+              <input
+                type="radio"
+                name="template"
+                value={template.id}
+                checked={templateId === template.id}
+                onChange={() => setTemplateId(template.id)}
+                className="mt-0.5 accent-[var(--accent)]"
+              />
+              <span>
+                <span className="block font-medium">{template.name}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">{template.description}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {selectedTemplate.prompt && (
+          <p className="rounded-xl bg-surface px-3 py-2 text-xs leading-relaxed text-muted">
+            <strong className="font-medium text-foreground">해볼 일: </strong>{selectedTemplate.prompt}
+          </p>
+        )}
+      </fieldset>
       {state.error && <p role="alert" className={noticeError}>{state.error}</p>}
       <button type="submit" disabled={pending} className={btnPrimary}>
         {pending ? "만드는 중..." : "프로젝트 만들기"}

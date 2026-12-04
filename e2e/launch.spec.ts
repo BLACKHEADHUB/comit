@@ -1,6 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { collectErrors, comit, createProject, openSubmission, setEditorCode, shot } from "./helpers";
 
+test("Python 시작 템플릿은 안내와 코드 언어를 프로젝트에 저장한다", async ({ page }) => {
+  await page.goto("/project/create");
+  await page.locator('input[name="nickname"]').fill("템플릿팀장");
+  await page.locator('input[name="template"][value="python-greeting"]').check();
+  await page.getByRole("button", { name: "프로젝트 만들기" }).click();
+  const path = await page.getByRole("link", { name: /프로젝트로 이동/ }).getAttribute("href");
+  expect(path).toMatch(/^\/project\/[0-9a-f]{24}$/);
+  await page.goto(path!, { waitUntil: "domcontentloaded" });
+  await expect(page.getByLabel("언어")).toHaveValue("python");
+  await expect(page.getByText("템플릿에서 해볼 일")).toBeVisible();
+  await expect(page.getByText(/반환 문구를 한국어로 바꾸고/)).toBeVisible();
+
+  await page.getByLabel("용어 설명 보기").click();
+  await expect(page.getByText(/Pull Request와 비슷해요/)).toBeVisible();
+  await expect(page.getByText(/Git의 commit은 내 컴퓨터에 변경 기록/)).toBeVisible();
+});
+
 // 런칭 준비 기능: 병합 되돌리기, 댓글·제출 지우기, 쿠키 위조 방지, 약관 화면
 test("되돌리기 · 지우기 · 쿠키 서명 · 약관", async ({ browser, page: leader }, testInfo) => {
   const errors = collectErrors(leader);

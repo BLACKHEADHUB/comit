@@ -29,6 +29,12 @@ describe("createProjectSchema", () => {
   it("이름은 비워도 된다 (기본 이름 사용)", () => {
     const parsed = createProjectSchema.safeParse({ title: "", description: "", nickname: "팀장" });
     expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.template).toBe("blank");
+  });
+
+  it("등록된 시작 템플릿만 허용한다", () => {
+    expect(createProjectSchema.safeParse({ title: "", description: "", nickname: "팀장", template: "python-greeting" }).success).toBe(true);
+    expect(createProjectSchema.safeParse({ title: "", description: "", nickname: "팀장", template: "unknown" }).success).toBe(false);
   });
 
   it("이름 50자, 설명 200자를 넘으면 거부한다", () => {
