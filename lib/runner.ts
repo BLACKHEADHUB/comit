@@ -9,7 +9,7 @@ export type OutputLine = { kind: "out" | "err" | "info"; text: string };
 export const isRunnable = (language: string): language is RunLanguage => language === "javascript" || language === "python";
 
 // 실행 시간 한도 (Python은 처음에 실행기를 내려받는 시간이 있어서 더 길다)
-export const RUN_TIMEOUT_MS: Record<RunLanguage, number> = { javascript: 5_000, python: 30_000 };
+export const RUN_TIMEOUT_MS: Record<RunLanguage, number> = { javascript: 5_000, python: 60_000 };
 export const MAX_OUTPUT_LINES = 300;
 const MAX_LINE_CHARS = 2_000;
 
@@ -80,6 +80,11 @@ self.onmessage = async (e) => {
       stderr: (s) => postMessage({ type: "line", kind: "err", text: s }),
     });
     py.setStdin({ error: true });
+    postMessage({ type: "status", text: "가져온 라이브러리를 준비하는 중이에요..." });
+    await py.loadPackagesFromImports(e.data.code, {
+      messageCallback: (message) => postMessage({ type: "status", text: message }),
+      errorCallback: (message) => postMessage({ type: "line", kind: "err", text: message }),
+    });
     postMessage({ type: "status", text: "" });
     await py.runPythonAsync(e.data.code);
   } catch (err) {
