@@ -12,6 +12,7 @@ test("충돌 해결 템플릿은 두 변경을 비교하는 실습 안내를 보
   await expect(page.getByLabel("언어")).toHaveValue("javascript");
   await expect(page.getByText("템플릿에서 해볼 일")).toBeVisible();
   await expect(page.getByText(/둘 다 같은 원본에서 시작해 첫 줄을 서로 다르게 고친 뒤 Comit하세요/)).toBeVisible();
+  await page.locator(".monaco-editor").first().waitFor();
   const code = await page.evaluate(() =>
     (window as unknown as { monaco: { editor: { getModels: () => { getValue: () => string }[] } } }).monaco.editor.getModels()[0].getValue()
   );
