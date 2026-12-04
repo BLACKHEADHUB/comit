@@ -23,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const instructorFeedback = member.project.instructorFeedback ?? "";
   const instructorFeedbackAt = member.project.instructorFeedbackAt ? member.project.instructorFeedbackAt.toISOString() : null;
   return Response.json(
-    { submissions, mainVersion, memberCount, online, instructorFeedback, instructorFeedbackAt },
+    { submissions, mainVersion, language: member.project.language ?? "plaintext", memberCount, online, instructorFeedback, instructorFeedbackAt },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

@@ -52,6 +52,12 @@ test("실행·Git 내보내기·접속 중·리뷰 코칭·수업 모드", async
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
   await joinProject(member, inviteUrl, "지수");
+  await leader.getByLabel("언어").selectOption("python");
+  await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(member.getByLabel("언어")).toHaveValue("python");
+  await member.getByLabel("언어").selectOption("html");
+  await leader.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(leader.getByLabel("언어")).toHaveValue("html");
   await setEditorCode(member, "let total = 0;\nconsole.log(total + 1);\n");
   await comit(member, "1 더하기");
 

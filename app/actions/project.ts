@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
+import { isValidObjectId } from "mongoose";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
@@ -15,6 +16,7 @@ import { Submission } from "@/models/Submission";
 import { findMember } from "@/lib/auth";
 import { deleteMemberCookie } from "@/lib/session";
 import { NOT_MEMBER_MESSAGE } from "@/lib/ui";
+import { LANGUAGES, type Language } from "@/lib/draft";
 
 // 프로젝트 생성: 생성자는 LEADER로 저장
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -108,6 +110,18 @@ export async function joinProject(_prev: FormState, formData: FormData): Promise
   // 복구 코드는 프로젝트 화면 맨 위 안내로 한 번 보여준다 (그래서 쿠키에 잠깐 두고 이동한다)
   await setNewCodeCookie(String(project._id), recoveryCode);
   redirect(`/project/${project._id}`); // redirect는 예외를 던지므로 try-catch 밖에서 호출
+}
+
+// 프로젝트 언어는 팀 공통 설정이다. 멤버 누구나 바꿀 수 있고, 저장 성공 후 화면에 반영한다.
+export async function updateProjectLanguage(projectId: string, language: string): Promise<{ error?: string }> {
+  if (!isValidObjectId(projectId) || !LANGUAGES.some((item) => item.value === language)) {
+    return { error: "언어 설정이 올바르지 않아요." };
+  }
+  const member = await findMember(projectId);
+  if (!member) return { error: NOT_MEMBER_MESSAGE };
+
+  const updated = await Project.updateOne({ _id: member.project._id }, { language: language as Language });
+  return updated.matchedCount > 0 ? {} : { error: RETRY_MESSAGE };
 }
 
 // 프로젝트 삭제: 팀장만 할 수 있다. 제출·댓글까지 모두 지우며 되돌릴 수 없다
