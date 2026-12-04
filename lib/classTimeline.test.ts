@@ -39,10 +39,12 @@ describe("buildClassTimeline", () => {
         },
       ],
       [
-        { submissionId: "s1", isReply: false, tag: "QUESTION" },
+        { submissionId: "s1", isReply: false, tag: "QUESTION", resolved: false },
+        { submissionId: "s1", isReply: false, tag: "QUESTION", resolved: true },
         { submissionId: "s1", isReply: false, tag: "BUG", resolved: true },
         { submissionId: "s1", isReply: true },
         { submissionId: "s2", isReply: false, tag: "BUG", resolved: false },
+        { submissionId: "s2", isReply: false, tag: "QUESTION", resolved: false },
       ]
     );
 
@@ -53,7 +55,8 @@ describe("buildClassTimeline", () => {
     expect(items[0].mergedCode).toBe("a\nb");
     expect(items[0].previousMergedCode).toBe("");
     expect(items[0].addedLines).toBe(2);
-    expect(items[0].questions).toBe(1);
+    expect(items[0].questions).toBe(2);
+    expect(items[0].questionsOpen).toBe(1);
     expect(items[0].bugsFound).toBe(1);
     expect(items[0].bugsResolved).toBe(1);
     expect(items[0].replies).toBe(1);
@@ -63,6 +66,7 @@ describe("buildClassTimeline", () => {
     expect(items[1].previousMergedCode).toBeNull();
     expect(items[1].bugsFound).toBe(1);
     expect(items[1].bugsResolved).toBe(0);
+    expect(items[1].questionsOpen).toBe(1);
     expect(items[2].mergedCode).toBeNull();
     expect(items[2].previousMergedCode).toBeNull();
   });
