@@ -59,7 +59,11 @@ export default function ClassProcessTimeline({ items }: { items: ClassTimelineIt
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted tabular-nums">
                   <span className="text-ok">+{item.addedLines}</span>
                   <span className="text-danger">-{item.removedLines}</span>
-                  {item.questions > 0 && <span>❓ {item.questions}</span>}
+                  {item.questions > 0 && (
+                    <span title={`${item.questionsOpen}개의 미해결 질문`}>
+                      ❓ {item.questions}{item.questionsOpen > 0 && ` (미해결 ${item.questionsOpen})`}
+                    </span>
+                  )}
                   {item.bugsFound > 0 && (
                     <span>
                       🐞 {item.bugsFound}({item.bugsResolved}해결)

@@ -30,6 +30,7 @@ export type ClassTimelineItem = {
   addedLines: number;
   removedLines: number;
   questions: number;
+  questionsOpen: number;
   bugsFound: number;
   bugsResolved: number;
   likes: number;
@@ -45,13 +46,14 @@ export function buildClassTimeline(
   submissions: TimelineSubmissionInput[],
   comments: TimelineCommentInput[]
 ): ClassTimelineItem[] {
-  const stats = new Map<string, { questions: number; bugsFound: number; bugsResolved: number; likes: number; replies: number }>();
+  const stats = new Map<string, { questions: number; questionsOpen: number; bugsFound: number; bugsResolved: number; likes: number; replies: number }>();
   for (const c of comments) {
-    const cur = stats.get(c.submissionId) ?? { questions: 0, bugsFound: 0, bugsResolved: 0, likes: 0, replies: 0 };
+    const cur = stats.get(c.submissionId) ?? { questions: 0, questionsOpen: 0, bugsFound: 0, bugsResolved: 0, likes: 0, replies: 0 };
     if (c.isReply) {
       cur.replies += 1;
     } else if (c.tag === "QUESTION") {
       cur.questions += 1;
+      if (!c.resolved) cur.questionsOpen += 1;
     } else if (c.tag === "BUG") {
       cur.bugsFound += 1;
       if (c.resolved) cur.bugsResolved += 1;
@@ -65,7 +67,7 @@ export function buildClassTimeline(
 
   return ordered.map((s, idx) => {
     const diff = summarizeChanges(s.beforeCode, s.afterCode);
-    const c = stats.get(s.id) ?? { questions: 0, bugsFound: 0, bugsResolved: 0, likes: 0, replies: 0 };
+    const c = stats.get(s.id) ?? { questions: 0, questionsOpen: 0, bugsFound: 0, bugsResolved: 0, likes: 0, replies: 0 };
     return {
       id: s.id,
       step: idx + 1,
@@ -77,6 +79,7 @@ export function buildClassTimeline(
       addedLines: diff.added,
       removedLines: diff.removed,
       questions: c.questions,
+      questionsOpen: c.questionsOpen,
       bugsFound: c.bugsFound,
       bugsResolved: c.bugsResolved,
       likes: c.likes,
