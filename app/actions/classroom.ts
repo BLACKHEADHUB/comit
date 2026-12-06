@@ -354,3 +354,49 @@ export async function createClassTeams(
     return { error: RETRY_MESSAGE };
   }
 }
+
+const projectAssignmentSchema = z.object({
+  assignmentPrompt: z.string().trim().max(500, "과제 안내는 500자 이하로 입력해주세요.").default(""),
+  starterCode: z.string().max(MAX_CODE_CHARS, "시작 코드는 3만 자 이하로 입력해주세요.").default(""),
+  starterLanguage: z.enum(["plaintext", "javascript", "python", "html"]).default("plaintext"),
+  applyStarter: z.boolean().default(false),
+});
+
+// 강사용: 특정 팀(프로젝트)에만 개별 과제 안내 및 시작 코드를 설정한다 (비우면 수업 공통 과제를 따른다)
+export async function updateProjectAssignment(
+  token: string,
+  projectId: string,
+  assignmentPrompt: string,
+  starterCode = "",
+  starterLanguage: Language = "plaintext",
+  applyStarter = false
+): Promise<{ error?: string; ok?: boolean; assignmentPrompt?: string; appliedStarter?: boolean }> {
+  const parsed = projectAssignmentSchema.safeParse({ assignmentPrompt, starterCode, starterLanguage, applyStarter });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  try {
+    const found = await findClassProject(token, projectId);
+    if (!found) return { error: BAD_REQUEST_MESSAGE };
+
+    const updateSet: Record<string, unknown> = { assignmentPrompt: parsed.data.assignmentPrompt };
+    if (parsed.data.applyStarter) {
+      updateSet.language = parsed.data.starterLanguage;
+      updateSet.mainCode = parsed.data.starterCode;
+    }
+
+    await Project.updateOne(
+      { _id: found.project._id, classroomId: found.classroom._id },
+      { $set: updateSet }
+    );
+    revalidatePath(`/class/${token}/project/${projectId}`);
+    revalidatePath(`/project/${projectId}`);
+    return {
+      ok: true,
+      assignmentPrompt: parsed.data.assignmentPrompt,
+      appliedStarter: parsed.data.applyStarter,
+    };
+  } catch (error) {
+    console.error("[class] 팀별 과제 설정 실패", error instanceof Error ? error.name : "unknown");
+    return { error: RETRY_MESSAGE };
+  }
+}

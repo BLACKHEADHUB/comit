@@ -19,7 +19,7 @@ export async function findClassProject(token: string, projectId: string) {
   const classroom = await findClassroomByToken(token);
   if (!classroom) return null;
   const project = await Project.findOne({ _id: projectId, classroomId: classroom._id })
-    .select({ title: 1, members: 1, mainCode: 1, instructorFeedback: 1, instructorFeedbackAt: 1 })
+    .select({ title: 1, members: 1, mainCode: 1, language: 1, assignmentPrompt: 1, instructorFeedback: 1, instructorFeedbackAt: 1 })
     .lean();
   return project ? { classroom, project } : null;
 }

@@ -29,6 +29,8 @@ const projectSchema = new Schema({
   lastActivityAt: { type: Date, default: Date.now }, // 마지막 활동(제출·병합·댓글). 오래 안 쓰면 정리 대상이 된다
   // 연결된 수업(반). 팀장이 반 코드를 넣으면 생기고, 강사는 이 반에 연결된 프로젝트의 기여도만 볼 수 있다
   classroomId: { type: Schema.Types.ObjectId, ref: "Classroom", default: null },
+  // 강사가 이 팀(프로젝트)에만 개별적으로 부여한 과제 안내 (비어 있으면 수업 공통 과제 안내를 따른다)
+  assignmentPrompt: { type: String, default: "", trim: true, maxlength: 500 },
   // 강사가 팀 상세 화면에서 남기는 한마디 피드백 (학생 작업 공간에서 확인할 수 있다)
   instructorFeedback: { type: String, default: "", trim: true, maxlength: 500 },
   instructorFeedbackAt: { type: Date, default: null },

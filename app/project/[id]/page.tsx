@@ -41,6 +41,8 @@ export default async function ProjectPage({ params }: PageProps<"/project/[id]">
   const classroom = project.classroomId
     ? await Classroom.findById(project.classroomId).select({ title: 1, instructorName: 1, assignmentPrompt: 1 }).lean()
     : null;
+  // 팀별 개별 과제가 설정되어 있으면 우선 사용하고, 없으면 수업 공통 과제를 보여준다
+  const effectivePrompt = project.assignmentPrompt?.trim() ? project.assignmentPrompt : (classroom?.assignmentPrompt ?? "");
 
   // 방금 합류했다면 복구 코드를 한 번 보여준다
   const newRecoveryCode = await getNewCodeCookie(id);
@@ -80,7 +82,7 @@ export default async function ProjectPage({ params }: PageProps<"/project/[id]">
                 ? {
                     title: classroom.title,
                     instructorName: classroom.instructorName,
-                    assignmentPrompt: classroom.assignmentPrompt ?? "",
+                    assignmentPrompt: effectivePrompt,
                   }
                 : null
             }
@@ -106,7 +108,7 @@ export default async function ProjectPage({ params }: PageProps<"/project/[id]">
         initialOnline={initialOnline}
         inviteUrl={inviteUrl}
         isLeader={me.role === "LEADER"}
-        assignmentPrompt={classroom?.assignmentPrompt ?? ""}
+        assignmentPrompt={effectivePrompt}
         instructorFeedback={project.instructorFeedback ?? ""}
         instructorFeedbackAt={project.instructorFeedbackAt ? project.instructorFeedbackAt.toISOString() : null}
       />

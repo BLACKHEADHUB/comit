@@ -190,6 +190,7 @@ export default function ProjectWorkspace({
   const [memberCount, setMemberCount] = useState(initialMemberCount); // 혼자인지 판단 (폴링으로 갱신)
   const alone = memberCount <= 1;
   const [latestVersion, setLatestVersion] = useState(initialVersion);
+  const [livePrompt, setLivePrompt] = useState(assignmentPrompt);
   const [liveFeedback, setLiveFeedback] = useState(instructorFeedback);
   const [liveFeedbackAt, setLiveFeedbackAt] = useState(instructorFeedbackAt);
   const originalChanged = latestVersion !== baseVersion;
@@ -255,11 +256,13 @@ export default function ProjectWorkspace({
         language?: Language;
         memberCount: number;
         online?: string[];
+        assignmentPrompt?: string;
         instructorFeedback?: string;
         instructorFeedbackAt?: string | null;
       };
       setMemberCount(data.memberCount);
       if (data.online) setOnline(data.online);
+      if (typeof data.assignmentPrompt === "string") setLivePrompt(data.assignmentPrompt);
       if (typeof data.instructorFeedback === "string") setLiveFeedback(data.instructorFeedback);
       if (data.instructorFeedbackAt !== undefined) setLiveFeedbackAt(data.instructorFeedbackAt ?? null);
       setLatestVersion(data.mainVersion); // 원본이 바뀌었는지 알림용 (에디터의 코드는 건드리지 않는다)
@@ -731,7 +734,7 @@ export default function ProjectWorkspace({
             )}
           </p>
           <div className="flex items-center gap-2">
-            {assignmentPrompt && (
+            {livePrompt && (
               <button
                 type="button"
                 onClick={() => setPromptOpen((v) => !v)}
@@ -787,7 +790,7 @@ export default function ProjectWorkspace({
             </label>
           </div>
         </div>
-        {assignmentPrompt && promptOpen && (
+        {livePrompt && promptOpen && (
           <div className="border-b border-accent/30 bg-accent-soft/60 px-4 py-3 text-sm leading-relaxed">
             <div className="flex items-center justify-between gap-2">
               <strong className="font-semibold text-foreground">📋 강사님이 부여한 과제 안내</strong>
@@ -795,7 +798,7 @@ export default function ProjectWorkspace({
                 접기
               </button>
             </div>
-            <p className="mt-1 whitespace-pre-wrap text-foreground/90">{assignmentPrompt}</p>
+            <p className="mt-1 whitespace-pre-wrap text-foreground/90">{livePrompt}</p>
           </div>
         )}
         {liveFeedback && feedbackOpen && (
