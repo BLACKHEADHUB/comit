@@ -314,7 +314,6 @@ export default function ClassDashboard({
                 value={batchCountInput}
                 onChange={(e) => setBatchCountInput(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
                 placeholder="예) 8"
-                aria-label="만들 팀 수"
                 className={inputClass}
               />
             </label>
