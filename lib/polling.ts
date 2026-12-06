@@ -16,7 +16,6 @@ export function startPolling(run: () => Promise<void>, intervalMs: number, onHea
       await run();
       failures = 0;
     } catch {
-      // 네트워크가 잠깐 끊겨도 멈추지 않고 다음 차례에 다시 시도한다. 연속 실패 횟수만 알려준다
       failures += 1;
     } finally {
       if (!stopped) onHealth?.(failures);
@@ -30,6 +29,10 @@ export function startPolling(run: () => Promise<void>, intervalMs: number, onHea
   };
   window.addEventListener("focus", onVisible);
   document.addEventListener("visibilitychange", onVisible);
+
+  // 폴링을 구독한 직후 최신 서버 상태를 한 번 가져온다.
+  // 포커스 이벤트보다 먼저 화면이 서버 상태와 맞춰져야 같은 탭만 캐시된 값을 읽는 경쟁을 피할 수 있다.
+  void tick();
 
   return () => {
     stopped = true;
