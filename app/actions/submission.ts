@@ -16,6 +16,15 @@ import { Project } from "@/models/Project";
 import { Submission } from "@/models/Submission";
 import { BAD_REQUEST_MESSAGE, NOT_MEMBER_MESSAGE, RETRY_MESSAGE, STALE_ON_SUBMIT_MESSAGE, SUBMISSION_GONE_MESSAGE } from "@/lib/ui";
 
+
+function isDuplicateKeyError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: unknown; message?: unknown };
+  if (err.code === 11000) return true;
+  if (typeof err.message === "string" && err.message.includes("E11000")) return true;
+  return false;
+}
+
 // [Comit하기]: 에디터를 열었을 때의 원본을 beforeCode로 고정해 Submission을 만든다
 // baseCode: 에디터가 처음 받은 원본. 그 사이 원본이 바뀌었다면 이 코드는 옛 원본 기준이라, 병합하지 못하게 "다시 제출 필요"로 올린다
 export async function createSubmission(
@@ -76,18 +85,23 @@ export async function createSubmission(
       }).select("_id").session(session);
       if (duplicate) throw new DuplicateSubmissionError();
 
-      const [created] = await Submission.create([{
-        projectId: project._id,
-        author: me.nickname,
-        title: parsed.data.title,
-        beforeCode: parsed.data.baseCode,
-        afterCode: parsed.data.afterCode,
-        status: initialStatusFor(parsed.data.baseCode, currentProject.mainCode),
-        // AI는 제출 저장 요청과 분리한다. 분석 요청이 느리거나 실패해도 제출 자체는 완결된 상태로 남는다.
-        aiReport: { summary: [...SKIPPED_SUMMARY], warning: "", concept: "" },
-      }], { session });
+      try {
+        const [created] = await Submission.create([{
+          projectId: project._id,
+          author: me.nickname,
+          title: parsed.data.title,
+          beforeCode: parsed.data.baseCode,
+          afterCode: parsed.data.afterCode,
+          status: initialStatusFor(parsed.data.baseCode, currentProject.mainCode),
+          // AI는 제출 저장 요청과 분리한다. 분석 요청이 느리거나 실패해도 제출 자체는 완결된 상태로 남는다.
+          aiReport: { summary: [...SKIPPED_SUMMARY], warning: "", concept: "" },
+        }], { session });
 
-      return { submission: created, status: created.status as "PENDING" | "STALE" };
+        return { submission: created, status: created.status as "PENDING" | "STALE" };
+      } catch (createError) {
+        if (isDuplicateKeyError(createError)) throw new DuplicateSubmissionError();
+        throw createError;
+      }
     });
 
     await touchProject(project._id); // 마지막 활동 기록 (정리 대상에서 제외되는 기준)
@@ -109,7 +123,9 @@ export async function createSubmission(
     };
   } catch (error) {
     if (error instanceof SubmissionNoChangesError) return { error: "변경된 내용이 없어요. 코드를 수정한 뒤 제출해주세요." };
-    if (error instanceof DuplicateSubmissionError) return { error: "같은 내용의 제출이 이미 있어요." };
+    if (error instanceof DuplicateSubmissionError || isDuplicateKeyError(error)) {
+      return { error: "같은 내용의 제출이 이미 있어요." };
+    }
     if (error instanceof SubmissionLimitError) {
       return { error: `이 프로젝트에는 제출을 ${MAX_SUBMISSIONS_PER_PROJECT}개까지 쌓을 수 있어요. 새 프로젝트를 만들어 이어가 주세요.` };
     }

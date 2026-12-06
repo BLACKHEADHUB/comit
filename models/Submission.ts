@@ -21,6 +21,15 @@ const submissionSchema = new Schema({
 // 목록(최신순)과 "가장 최근 병합" 조회용
 submissionSchema.index({ projectId: 1, createdAt: -1 });
 
+submissionSchema.index(
+  { projectId: 1, author: 1, beforeCode: 1, afterCode: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: "PENDING" },
+    name: "uniq_pending_submission_per_author_diff",
+  }
+);
+
 export type SubmissionDoc = InferSchemaType<typeof submissionSchema>;
 
 export const Submission: Model<SubmissionDoc> =
