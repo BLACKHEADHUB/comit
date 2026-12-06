@@ -72,16 +72,19 @@ export default function ClassDashboard({
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
-  const [batchCount, setBatchCount] = useState(5);
+  const [batchCountInput, setBatchCountInput] = useState("5");
   const [batchPrefix, setBatchPrefix] = useState("");
   const [batchInvites, setBatchInvites] = useState<BatchTeamInvite[]>([]);
   const [invitesCopied, setInvitesCopied] = useState(false);
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const [allTeamInvitesCopied, setAllTeamInvitesCopied] = useState(false);
   const [confirmResetLink, setConfirmResetLink] = useState(false);
   const [draftTitle, setDraftTitle] = useState(initialTitle);
   const [draftInstructor, setDraftInstructor] = useState(initialInstructor);
   const [draftPrompt, setDraftPrompt] = useState(initialAssignmentPrompt);
   const [draftStarter, setDraftStarter] = useState(initialStarterCode);
   const [draftStarterLanguage, setDraftStarterLanguage] = useState(initialStarterLanguage);
+  const [applyToEmptyTeams, setApplyToEmptyTeams] = useState(false);
   const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -114,7 +117,7 @@ export default function ClassDashboard({
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
-      const res = await updateClassroom(token, draftTitle, draftInstructor, draftPrompt, draftStarter, draftStarterLanguage);
+      const res = await updateClassroom(token, draftTitle, draftInstructor, draftPrompt, draftStarter, draftStarterLanguage, applyToEmptyTeams);
       if (res.error) {
         setFeedback({ type: "error", text: res.error });
         return;
@@ -125,7 +128,13 @@ export default function ClassDashboard({
       setStarterCode(res.starterCode ?? draftStarter);
       setStarterLanguage(res.starterLanguage ?? draftStarterLanguage);
       setEditing(false);
-      setFeedback({ type: "ok", text: "수업 정보와 과제 설정을 저장했어요." });
+      setApplyToEmptyTeams(false);
+      setFeedback({
+        type: "ok",
+        text: res.appliedCount
+          ? `수업 정보와 과제 설정을 저장하고, 비어 있던 기존 ${res.appliedCount}개 팀에도 시작 코드·언어를 적용했어요.`
+          : "수업 정보와 과제 설정을 저장했어요.",
+      });
     });
   };
 
@@ -170,11 +179,17 @@ export default function ClassDashboard({
     });
   };
 
+  const parsedBatchCount = Number.parseInt(batchCountInput.trim(), 10);
+
   const handleBatchCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    if (!Number.isInteger(parsedBatchCount) || parsedBatchCount < 1 || parsedBatchCount > 30) {
+      setFeedback({ type: "error", text: "만들 팀 수는 1부터 30 사이의 숫자로 입력해주세요." });
+      return;
+    }
     startTransition(async () => {
-      const res = await createClassTeams(token, batchCount, batchPrefix);
+      const res = await createClassTeams(token, parsedBatchCount, batchPrefix);
       if (res.error || !res.teams || !res.inviteLinks) {
         setFeedback({ type: "error", text: res.error ?? "팀을 만들지 못했어요." });
         return;
@@ -184,6 +199,27 @@ export default function ClassDashboard({
       setBatchOpen(false);
       setFeedback({ type: "ok", text: `${res.teams.length}개 팀을 만들었어요. 아래 초대 링크를 학생들에게 나눠주세요.` });
     });
+  };
+
+  const copyTeamInvite = async (teamId: string, inviteUrl: string) => {
+    if (await copyText(inviteUrl)) {
+      setCopiedInviteId(teamId);
+      setTimeout(() => setCopiedInviteId((cur) => (cur === teamId ? null : cur)), 2000);
+    } else {
+      showForManualCopy(inviteUrl);
+    }
+  };
+
+  const copyVisibleTeamInvites = async () => {
+    const list = visibleTeams.filter((t) => Boolean(t.inviteUrl));
+    if (list.length === 0) return;
+    const text = list.map((t) => `${t.title}: ${t.inviteUrl}`).join("\n");
+    if (await copyText(text)) {
+      setAllTeamInvitesCopied(true);
+      setTimeout(() => setAllTeamInvitesCopied(false), 2000);
+    } else {
+      showForManualCopy(text);
+    }
   };
 
   const copyAllInvites = async () => {
@@ -270,14 +306,15 @@ export default function ClassDashboard({
       {batchOpen && (
         <form onSubmit={handleBatchCreate} className={`${card} flex flex-col gap-3 p-4`}>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-xs font-medium sm:w-32">
+            <label className="flex flex-col gap-1 text-xs font-medium sm:w-36">
               만들 팀 수 (1~30)
               <input
-                type="number"
-                min={1}
-                max={30}
-                value={batchCount}
-                onChange={(e) => setBatchCount(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                type="text"
+                inputMode="numeric"
+                value={batchCountInput}
+                onChange={(e) => setBatchCountInput(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
+                placeholder="예) 8"
+                aria-label="만들 팀 수"
                 className={inputClass}
               />
             </label>
@@ -291,8 +328,8 @@ export default function ClassDashboard({
                 className={inputClass}
               />
             </label>
-            <button type="submit" disabled={pending} className={btnPrimary}>
-              {pending ? "생성 중..." : `${batchCount}개 팀 만들기`}
+            <button type="submit" disabled={pending || !batchCountInput.trim()} className={btnPrimary}>
+              {pending ? "생성 중..." : `${batchCountInput.trim() || 0}개 팀 만들기`}
             </button>
           </div>
           <p className="text-[11px] text-muted">
@@ -385,6 +422,20 @@ export default function ClassDashboard({
             />
             <span className="text-[11px] font-normal text-muted">
               새로 연결하는 빈 프로젝트에만 자동으로 채워져요. 이미 코드가 있는 팀은 덮어쓰지 않아요.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 rounded-xl bg-surface px-3 py-2 text-xs leading-relaxed">
+            <input
+              type="checkbox"
+              checked={applyToEmptyTeams}
+              onChange={(e) => setApplyToEmptyTeams(e.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--accent)]"
+            />
+            <span>
+              <span className="font-medium text-foreground">이미 연결된 빈 팀에도 시작 코드·언어 바로 적용</span>
+              <span className="mt-0.5 block text-muted">
+                체크하고 저장하면 이미 만들어진 프로젝트 중 아직 코드가 비어 있는 팀에도 과제를 즉시 부여해요. (과제 안내는 연결된 모든 팀에 자동 반영)
+              </span>
             </span>
           </label>
           <div className="flex justify-end">
@@ -498,6 +549,9 @@ export default function ClassDashboard({
                 <option value="topShare">몰림 높은 순</option>
                 <option value="submitted">제출 많은 순</option>
               </select>
+              <button type="button" className={btnSecondary} onClick={copyVisibleTeamInvites} disabled={visibleTeams.every((t) => !t.inviteUrl)}>
+                {allTeamInvitesCopied ? "✓ 초대 링크 복사됨" : "전체 초대 링크 복사"}
+              </button>
               <button type="button" className={btnSecondary} onClick={downloadCsv} disabled={visibleTeams.length === 0}>
                 CSV 내보내기
               </button>
@@ -588,13 +642,24 @@ export default function ClassDashboard({
                             </button>
                           </span>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmUnlinkId(t.id)}
-                            className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline"
-                          >
-                            연결 해제
-                          </button>
+                          <span className="inline-flex items-center gap-2.5">
+                            {t.inviteUrl && (
+                              <button
+                                type="button"
+                                onClick={() => copyTeamInvite(t.id, t.inviteUrl!)}
+                                className="text-xs text-accent-ink underline-offset-2 hover:underline"
+                              >
+                                {copiedInviteId === t.id ? "✓ 복사됨" : "초대 링크"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmUnlinkId(t.id)}
+                              className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline"
+                            >
+                              연결 해제
+                            </button>
+                          </span>
                         )}
                       </td>
                     </tr>

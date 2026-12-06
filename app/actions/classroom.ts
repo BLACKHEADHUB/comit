@@ -132,15 +132,25 @@ export async function unlinkProjectFromClass(projectId: string): Promise<ClassLi
   }
 }
 
-// 강사용: 수업 이름·강사 이름·과제 안내·시작 코드 수정
+// 강사용: 수업 이름·강사 이름·과제 안내·시작 코드 수정 (선택 시 이미 연결된 빈 팀에도 시작 코드·언어 일괄 부여)
 export async function updateClassroom(
   token: string,
   title: string,
   instructorName: string,
   assignmentPrompt = "",
   starterCode = "",
-  starterLanguage: Language = "plaintext"
-): Promise<{ error?: string; ok?: boolean; title?: string; instructorName?: string; assignmentPrompt?: string; starterCode?: string; starterLanguage?: Language }> {
+  starterLanguage: Language = "plaintext",
+  applyToEmptyTeams = false
+): Promise<{
+  error?: string;
+  ok?: boolean;
+  title?: string;
+  instructorName?: string;
+  assignmentPrompt?: string;
+  starterCode?: string;
+  starterLanguage?: Language;
+  appliedCount?: number;
+}> {
   const parsed = updateClassSchema.safeParse({ title, instructorName, assignmentPrompt, starterCode, starterLanguage });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
@@ -160,6 +170,21 @@ export async function updateClassroom(
         },
       }
     );
+
+    let appliedCount = 0;
+    if (applyToEmptyTeams) {
+      const updateSet: Record<string, unknown> = { language: parsed.data.starterLanguage };
+      if (parsed.data.starterCode.length > 0) updateSet.mainCode = parsed.data.starterCode;
+      const res = await Project.updateMany(
+        {
+          classroomId: classroom._id,
+          $or: [{ mainCode: "" }, { mainCode: { $regex: /^\s*$/ } }],
+        },
+        { $set: updateSet }
+      );
+      appliedCount = res.modifiedCount ?? 0;
+    }
+
     revalidatePath(`/class/${token}`);
     return {
       ok: true,
@@ -168,6 +193,7 @@ export async function updateClassroom(
       assignmentPrompt: parsed.data.assignmentPrompt,
       starterCode: parsed.data.starterCode,
       starterLanguage: parsed.data.starterLanguage,
+      appliedCount,
     };
   } catch (error) {
     console.error("[class] 정보 수정 실패", error instanceof Error ? error.name : "unknown");
@@ -304,9 +330,10 @@ export async function createClassTeams(
       }))
     );
 
-    const teams: ClassTeamSummary[] = created.map((p) => ({
+    const teams: ClassTeamSummary[] = created.map((p, idx) => ({
       id: String(p._id),
       title: p.title,
+      inviteUrl: inviteLinks[idx]?.inviteUrl,
       memberCount: 0,
       submitted: 0,
       merged: 0,

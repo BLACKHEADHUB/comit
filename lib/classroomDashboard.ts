@@ -4,6 +4,7 @@ import type { ContributionRow } from "@/lib/contribution";
 export type ClassTeamSummary = {
   id: string;
   title: string;
+  inviteUrl?: string;
   memberCount: number;
   submitted: number;
   merged: number;

@@ -281,7 +281,7 @@ export default function ProjectWorkspace({
   const [listOpen, setListOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [runnerSide, setRunnerSide] = useState(false);
-  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(Boolean(assignmentPrompt));
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [seenFeedbackAt, setSeenFeedbackAt] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -788,14 +788,14 @@ export default function ProjectWorkspace({
           </div>
         </div>
         {assignmentPrompt && promptOpen && (
-          <div className="border-b border-line bg-accent-soft/40 px-4 py-2.5 text-xs leading-relaxed">
+          <div className="border-b border-accent/30 bg-accent-soft/60 px-4 py-3 text-sm leading-relaxed">
             <div className="flex items-center justify-between gap-2">
-              <strong className="font-semibold text-foreground">📋 강사님이 남긴 과제 안내</strong>
-              <button type="button" onClick={() => setPromptOpen(false)} className="text-muted hover:text-foreground">
-                닫기
+              <strong className="font-semibold text-foreground">📋 강사님이 부여한 과제 안내</strong>
+              <button type="button" onClick={() => setPromptOpen(false)} className="text-xs text-muted hover:text-foreground">
+                접기
               </button>
             </div>
-            <p className="mt-1 whitespace-pre-wrap text-muted">{assignmentPrompt}</p>
+            <p className="mt-1 whitespace-pre-wrap text-foreground/90">{assignmentPrompt}</p>
           </div>
         )}
         {liveFeedback && feedbackOpen && (
