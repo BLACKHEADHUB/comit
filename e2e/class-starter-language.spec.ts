@@ -11,7 +11,7 @@ async function createPythonClass(page: Page) {
   await page.getByRole("link", { name: /수업 화면으로 이동/ }).click();
   await page.getByRole("button", { name: "수업·과제 설정" }).click();
   await page.getByLabel("시작 언어").selectOption("python");
-  await page.getByLabel(/시작 코드/).fill(STARTER_CODE);
+  await page.getByRole("textbox", { name: /시작 코드/ }).fill(STARTER_CODE);
   await page.getByRole("button", { name: "저장" }).click();
   await expect(page.getByText("수업 정보와 과제 설정을 저장했어요.")).toBeVisible();
   return joinCode;
