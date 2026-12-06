@@ -3,6 +3,7 @@ import { onlineNicknames } from "@/lib/presence";
 import { touchPresence } from "@/lib/presenceServer";
 import { listSubmissions } from "@/lib/submissions";
 import { codeVersion } from "@/lib/version";
+import { Classroom } from "@/models/Classroom";
 
 // 자동 갱신용: 프로젝트의 제출 목록을 다시 가져온다 (읽기 전용)
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,8 +23,24 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const online = onlineNicknames(member.project.members, new Date(), member.me.nickname);
   const instructorFeedback = member.project.instructorFeedback ?? "";
   const instructorFeedbackAt = member.project.instructorFeedbackAt ? member.project.instructorFeedbackAt.toISOString() : null;
+
+  let assignmentPrompt = member.project.assignmentPrompt?.trim() ? member.project.assignmentPrompt : "";
+  if (!assignmentPrompt && member.project.classroomId) {
+    const classroom = await Classroom.findById(member.project.classroomId).select({ assignmentPrompt: 1 }).lean();
+    assignmentPrompt = classroom?.assignmentPrompt ?? "";
+  }
+
   return Response.json(
-    { submissions, mainVersion, language: member.project.language ?? "plaintext", memberCount, online, instructorFeedback, instructorFeedbackAt },
+    {
+      submissions,
+      mainVersion,
+      language: member.project.language ?? "plaintext",
+      memberCount,
+      online,
+      assignmentPrompt,
+      instructorFeedback,
+      instructorFeedbackAt,
+    },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
