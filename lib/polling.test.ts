@@ -96,7 +96,8 @@ describe("startPolling", () => {
     const run = vi.fn().mockRejectedValueOnce(new Error("x")).mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined);
     const health: number[] = [];
     const stop = startPolling(run, 15_000, (n) => health.push(n));
-    await vi.advanceTimersByTimeAsync(45_000);
+    // 시작 즉시 1회 실행 후 15초/30초 시점에 두 번 더 실행해 [1, 2, 0]을 검증한다.
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(health).toEqual([1, 2, 0]);
     stop();
   });
