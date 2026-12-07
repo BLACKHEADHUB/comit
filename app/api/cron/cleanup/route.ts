@@ -57,17 +57,19 @@ export async function GET(req: Request) {
     return Response.json({ dryRun: true, count: targets.length, classes: classes.length, compactedStale: staleIdsToClear.length });
   }
 
-  for (const { _id } of classes) {
-    // 수업을 지우기 전에 연결된 프로젝트의 연결만 끊는다 (프로젝트는 그대로 둔다)
-    await Project.updateMany({ classroomId: _id }, { $set: { classroomId: null } });
-    await Classroom.deleteOne({ _id });
+  if (classes.length > 0) {
+    const classIds = classes.map((c) => c._id);
+    // 수업을 지우기 전에 연결된 프로젝트의 연결만 끊는다 (벌크 업데이트)
+    await Project.updateMany({ classroomId: { $in: classIds } }, { $set: { classroomId: null } });
+    await Classroom.deleteMany({ _id: { $in: classIds } });
   }
 
-  for (const { _id } of targets) {
-    const ids = (await Submission.find({ projectId: _id }).select("_id").lean()).map((s) => s._id);
-    await Comment.deleteMany({ submissionId: { $in: ids } });
-    await Submission.deleteMany({ projectId: _id });
-    await Project.deleteOne({ _id });
+  if (targets.length > 0) {
+    const projIds = targets.map((t) => t._id);
+    const subIds = (await Submission.find({ projectId: { $in: projIds } }).select("_id").lean()).map((s) => s._id);
+    if (subIds.length > 0) await Comment.deleteMany({ submissionId: { $in: subIds } });
+    await Submission.deleteMany({ projectId: { $in: projIds } });
+    await Project.deleteMany({ _id: { $in: projIds } });
   }
 
   if (staleIdsToClear.length > 0) {

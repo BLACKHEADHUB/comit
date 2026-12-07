@@ -18,8 +18,9 @@ const submissionSchema = new Schema({
   mergedAt: { type: Date },
 });
 
-// 목록(최신순)과 "가장 최근 병합" 조회용
+// 목록(최신순)과 상태별 조회·압축·되돌리기용 복합 인덱스
 submissionSchema.index({ projectId: 1, createdAt: -1 });
+submissionSchema.index({ projectId: 1, status: 1, createdAt: -1 });
 
 submissionSchema.index(
   { projectId: 1, author: 1, beforeCode: 1, afterCode: 1 },

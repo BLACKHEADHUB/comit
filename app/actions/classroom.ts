@@ -23,7 +23,7 @@ const createClassSchema = z.object({
 
 const updateClassSchema = createClassSchema.extend({
   assignmentPrompt: z.string().trim().max(500, "과제 안내는 500자 이하로 입력해주세요.").default(""),
-  starterCode: z.string().max(MAX_CODE_CHARS, "시작 코드는 3만 자 이하로 입력해주세요.").default(""),
+  starterCode: z.string().max(MAX_CODE_CHARS, "시작 코드는 2만 자 이하로 입력해주세요.").default(""),
   starterLanguage: z.enum(["plaintext", "javascript", "python", "html"]).default("plaintext"),
 });
 
