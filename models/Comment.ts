@@ -19,6 +19,9 @@ const commentSchema = new Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// 제출별 댓글 시간순 조회용 복합 인덱스
+commentSchema.index({ submissionId: 1, createdAt: 1 });
+
 export type CommentDoc = InferSchemaType<typeof commentSchema>;
 
 export const Comment: Model<CommentDoc> =
